@@ -201,7 +201,8 @@ async fn app_icon(Query(query): Query<IconQuery>, State(state): State<Shared>) -
         Some(png) => (
             [
                 (header::CONTENT_TYPE, "image/png"),
-                (header::CACHE_CONTROL, "max-age=86400"),
+                // Sin caché larga: si el icono cambia, el iPad lo ve al recargar.
+                (header::CACHE_CONTROL, "no-cache"),
             ],
             png,
         )

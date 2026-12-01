@@ -4,7 +4,7 @@ Name:     src-tauri/src/appicons.rs
 Purpose:  Obtiene el icono real de una aplicación del Mac (el mismo que
           muestra el Finder) como PNG de 256 px y lo guarda en caché, para
           los botones de «Abrir aplicación» que no llevan emoji.
-Version:  v0.0.1
+Version:  v0.0.5
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  01/12/2026
 -------------------------------------------------------------------------------
@@ -37,7 +37,12 @@ pub async fn png(app: &AppHandle, cache_dir: &Path, name: &str) -> Option<Vec<u8
         return Some(bytes);
     }
 
-    let path = find_app(name)?;
+    // Algunas apps del sistema (Safari) están en /Applications como enlace
+    // simbólico; con la ruta del enlace macOS añade al icono la flecha de alias.
+    let path = std::fs::canonicalize(find_app(name)?)
+        .ok()?
+        .to_string_lossy()
+        .into_owned();
     let (tx, rx) = oneshot::channel();
     app.run_on_main_thread(move || {
         let _ = tx.send(render_icon(&path));
