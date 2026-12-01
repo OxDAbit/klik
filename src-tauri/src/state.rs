@@ -32,6 +32,9 @@ pub enum Notice {
 pub struct AppState {
     pub app: AppHandle,
     pub port: u16,
+    /// Identificador de este arranque de KLIK: el iPad lo usa para recargarse
+    /// cuando KLIK se reinicia y así tener siempre la última versión de la web.
+    pub boot_id: String,
     /// Carpeta de caché de los iconos de aplicaciones.
     pub icons_dir: PathBuf,
     /// Carpeta de las imágenes propias de los botones.
@@ -67,6 +70,7 @@ impl AppState {
         Arc::new(AppState {
             app,
             port,
+            boot_id: config::new_token(),
             icons_dir,
             images_dir,
             config: RwLock::new(config::load(&config_path)),

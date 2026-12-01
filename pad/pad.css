@@ -4,7 +4,7 @@ Name:     pad/pad.css
 Purpose:  Estilos de la botonera del iPad con la identidad de 0xDA bit:
           fondo grafito, anillos HUD y acentos teal, coral y amber.
           Compatible con Safari de iOS 10.3 en adelante.
-Version:  v0.0.5
+Version:  v0.0.2
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -60,7 +60,119 @@ body {
   z-index: 0;
 }
 
-.bar, .grid, .notice {
+.bar, .grid { position: relative; z-index: 1; }
+
+.bar {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  height: 56px;
+  padding: 0 20px;
+}
+
+.brand { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+.brand img { margin-right: 10px; }
+.logo { border-radius: 22%; }
+.brand .name { font-weight: 700; letter-spacing: 0.32em; font-size: 15px; }
+
+.page-name {
+  -webkit-flex: 1;
+  flex: 1;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+
+.status { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; font-size: 12px; color: var(--muted); }
+.status i { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); margin-right: 8px; }
+.status.on i { background: var(--mint); box-shadow: 0 0 8px var(--mint); }
+.status.off i { background: var(--coral); }
+
+.grid {
+  -webkit-flex: 1;
+  flex: 1;
+  display: grid;
+  grid-gap: 14px;
+  padding: 6px 20px 20px;
+}
+
+.key {
+  position: relative;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 18px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  -webkit-transition: -webkit-transform 0.08s ease, background 0.15s ease;
+  transition: transform 0.08s ease, background 0.15s ease;
+}
+
+/* Franja de color de marca en la parte superior de cada botón */
+.key::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 18%; right: 18%;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--accent, var(--teal));
+}
+
+/* Símbolo blanco en un círculo del color del botón, como el Centro de control */
+.key .glyph {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  background: var(--accent, var(--teal));
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+}
+.key .glyph svg { width: 32px; height: 32px; }
+.key .appicon { width: 70px; height: 70px; }
+.key .brand-logo { width: 72px; height: 72px; }
+.key .photo { width: 66px; height: 66px; border-radius: 16px; object-fit: cover; }
+.key .label {
+  margin-top: 10px;
+  max-width: 90%;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.key.empty { background: transparent; border: 1px dashed rgba(58, 58, 55, 0.5); }
+.key.empty::before { display: none; }
+
+.key.pressed { -webkit-transform: scale(0.94); transform: scale(0.94); background: #2F2F2C; }
+.key.ok { box-shadow: inset 0 0 0 2px var(--accent, var(--teal)); }
+.key.fail { box-shadow: inset 0 0 0 2px var(--coral); }
+
+.c-teal { --accent: var(--teal); }
+.c-mint { --accent: var(--mint); }
+.c-coral { --accent: var(--coral); }
+.c-amber { --accent: var(--amber); }
+.c-graphite { --accent: var(--graphite); }
+
+.notice {
   position: fixed;
   top: 0; right: 0; bottom: 0; left: 0;
   z-index: 5;

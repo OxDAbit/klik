@@ -5,7 +5,7 @@ Purpose:  Servidor HTTP y WebSocket de la red local. Sirve la web del iPad
           (incrustada en el binario) y recibe las pulsaciones de los botones.
           El iPad solo envía identificadores: la acción se busca siempre en
           la configuración del Mac y nunca se acepta desde la red.
-Version:  v0.0.4
+Version:  v0.0.5
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -269,7 +269,9 @@ async fn client(socket: WebSocket, state: Shared) {
     let me = state.claim_client();
     let (out_tx, mut out_rx) = mpsc::unbounded_channel::<String>();
 
-    let config_msg = |state: &Shared| json!({ "type": "config", "config": state.config() }).to_string();
+    let config_msg = |state: &Shared| {
+        json!({ "type": "config", "config": state.config(), "boot": state.boot_id }).to_string()
+    };
     let _ = out_tx.send(config_msg(&state));
 
     loop {

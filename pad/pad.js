@@ -25,6 +25,7 @@ Created:  30/11/2026
   var lastTouch = 0;
   var token = null;
   var stopped = false;
+  var bootId = null;
 
   var $ = function (id) { return document.getElementById(id); };
 
@@ -137,6 +138,13 @@ Created:  30/11/2026
       var msg;
       try { msg = JSON.parse(event.data); } catch (e) { return; }
       if (msg.type === 'config') {
+        // Si KLIK se ha reiniciado desde que se cargó la página, puede traer una
+        // versión nueva de la web: se recarga para no quedarse con la antigua.
+        if (bootId && msg.boot && msg.boot !== bootId) {
+          window.location.reload();
+          return;
+        }
+        bootId = msg.boot || bootId;
         config = msg.config;
         document.body.className = 'theme-' + (config.theme || 'dark');
         render();
