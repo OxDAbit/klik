@@ -1,0 +1,19 @@
+{
+  "name": "klik",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Convierte un iPad viejo en una botonera para tu Mac",
+  "author": "David Alvarez Medina aka 0xDA_bit",
+  "license": "MIT",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "icons": "tauri icon assets/icon.svg -o src-tauri/icons",
+    "symbols": "node scripts/build-symbols.mjs"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2",
+    "lucide-static": "^1.85.0"
+  }
+}

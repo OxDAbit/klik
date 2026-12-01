@@ -1,0 +1,697 @@
+/*
+-------------------------------------------------------------------------------
+Name:     ui/editor.js
+Purpose:  Lógica del editor de KLIK en el Mac: páginas, cuadrícula, botones
+          y sus acciones, guardado automático y emparejamiento con QR.
+Version:  v0.0.1
+Author:   David Alvarez Medina aka 0xDA_bit
+Created:  30/11/2026
+-------------------------------------------------------------------------------
+*/
+
+const { invoke } = window.__TAURI__.core;
+const { listen } = window.__TAURI__.event;
+
+const COLORS = ['teal', 'mint', 'coral', 'amber', 'graphite'];
+const MEDIA = {
+  play_pause: 'Play / Pausa',
+  next: 'Siguiente pista',
+  previous: 'Pista anterior',
+  volume_up: 'Subir volumen',
+  volume_down: 'Bajar volumen',
+  mute: 'Silenciar',
+};
+const DEFAULT_ACTION = {
+  shortcut: () => ({ type: 'shortcut', keys: '' }),
+  media: () => ({ type: 'media', command: 'play_pause' }),
+  app: () => ({ type: 'app', name: '' }),
+  url: () => ({ type: 'url', url: 'https://' }),
+  text: () => ({ type: 'text', text: '' }),
+  script: () => ({ type: 'script', command: '' }),
+  page: () => ({ type: 'page', page_id: state.config.pages[0].id }),
+  run_shortcut: () => ({ type: 'run_shortcut', name: '' }),
+};
+
+const state = { config: null, pageId: null, slot: null, saveTimer: null, dragSlot: null };
+/** Caché de iconos de aplicaciones: nombre → data URL (o null si no existe). */
+const appIcons = new Map();
+/** Caché de imágenes propias: archivo → data URL. */
+const images = new Map();
+const $ = (id) => document.getElementById(id);
+
+/**
+ * @brief  Genera un identificador corto y único.
+ *
+ * @param[in]  prefix  {string} Prefijo del identificador (p. ej. "b" o "p").
+ * @return {string} Identificador nuevo.
+ */
+function uid(prefix) {
+  return `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+}
+
+/**
+ * @brief  Crea un elemento HTML con clase y texto opcionales.
+ *
+ * @param[in]  tag   {string} Etiqueta HTML.
+ * @param[in]  cls   {string} Clases CSS.
+ * @param[in]  text  {string} Texto del elemento.
+ * @return {HTMLElement} Elemento creado.
+ */
+function el(tag, cls = '', text = '') {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text) node.textContent = text;
+  return node;
+}
+
+/**
+ * @brief  Página que se está editando.
+ *
+ * @return {Object} Página actual.
+ */
+function currentPage() {
+  return state.config.pages.find((p) => p.id === state.pageId) || state.config.pages[0];
+}
+
+/**
+ * @brief  Botón que ocupa una casilla de la página actual.
+ *
+ * @param[in]  slot  {number} Casilla de la cuadrícula.
+ * @return {Object|undefined} Botón, o undefined si está vacía.
+ */
+function buttonAt(slot) {
+  return currentPage().buttons.find((b) => b.slot === slot);
+}
+
+/**
+ * @brief  Programa el guardado de la configuración con un pequeño retardo.
+ */
+function scheduleSave() {
+  $('save-state').className = 'save';
+  $('save-state').textContent = 'Guardando…';
+  clearTimeout(state.saveTimer);
+  state.saveTimer = setTimeout(save, 350);
+}
+
+/**
+ * @brief  Envía la configuración al backend, que la guarda y la pasa al iPad.
+ */
+async function save() {
+  try {
+    await invoke('save_config', { config: state.config });
+    $('save-state').textContent = 'Guardado';
+  } catch (err) {
+    $('save-state').className = 'save err';
+    $('save-state').textContent = String(err);
+  }
+}
+
+/**
+ * @brief  Vuelve a pintar toda la ventana.
+ */
+function render() {
+  renderPages();
+  renderGridSize();
+  renderGrid();
+  renderInspector();
+}
+
+/**
+ * @brief  Pinta la lista de páginas de la barra lateral.
+ */
+function renderPages() {
+  const list = $('pages');
+  list.innerHTML = '';
+  for (const page of state.config.pages) {
+    const li = el('li', page.id === currentPage().id ? 'active' : '');
+    li.append(el('span', '', page.name), el('small', '', String(page.buttons.length)));
+    li.onclick = () => {
+      state.pageId = page.id;
+      state.slot = null;
+      render();
+    };
+    list.append(li);
+  }
+  $('page-title').textContent = currentPage().name;
+}
+
+/**
+ * @brief  Pinta los selectores de columnas y filas.
+ */
+function renderGridSize() {
+  const fill = (select, max, value) => {
+    select.innerHTML = '';
+    for (let i = 1; i <= max; i++) select.append(new Option(String(i), String(i), false, i === value));
+  };
+  fill($('columns'), 8, state.config.columns);
+  fill($('rows'), 6, state.config.rows);
+}
+
+/**
+ * @brief  Pinta la cuadrícula de la página actual, con arrastrar y soltar.
+ */
+function renderGrid() {
+  const { columns, rows } = state.config;
+  const grid = $('grid');
+  grid.style.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`;
+  grid.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
+  grid.style.aspectRatio = `${columns * 4} / ${rows * 4}`;
+  grid.innerHTML = '';
+
+  for (let slot = 0; slot < columns * rows; slot++) {
+    const button = buttonAt(slot);
+    const key = el('div', button ? `key c-${button.color}` : 'key empty');
+    if (button) {
+      key.append(iconFor(button), el('div', 'label', button.label));
+      key.draggable = true;
+      key.ondragstart = () => { state.dragSlot = slot; };
+    } else {
+      key.textContent = '＋';
+    }
+    if (slot === state.slot) key.classList.add('selected');
+    key.onclick = () => selectSlot(slot);
+    key.ondragover = (e) => { e.preventDefault(); key.classList.add('dragover'); };
+    key.ondragleave = () => key.classList.remove('dragover');
+    key.ondrop = (e) => { e.preventDefault(); moveButton(state.dragSlot, slot); };
+    grid.append(key);
+  }
+}
+
+/**
+ * @brief  Crea el SVG de un símbolo de Lucide.
+ *
+ * @param[in]  name  {string} Nombre del símbolo.
+ * @return {SVGElement} Elemento SVG listo para insertar.
+ */
+function symbolSvg(name) {
+  const entry = KLIK_SYMBOLS[name] || KLIK_SYMBOLS.star;
+  const wrap = document.createElement('div');
+  wrap.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+    `stroke-linecap="round" stroke-linejoin="round">${entry[0]}</svg>`;
+  return wrap.firstChild;
+}
+
+/**
+ * @brief  Pide al backend una imagen (icono de app o imagen propia) y la guarda en caché.
+ *
+ * @param[in]  cache    {Map} Caché donde se guarda la data URL.
+ * @param[in]  key      {string} Clave de la caché (nombre de la app o del archivo).
+ * @param[in]  command  {string} Comando de Tauri que la devuelve.
+ * @param[in]  args     {Object} Argumentos del comando.
+ * @param[in]  img      {HTMLImageElement} Imagen que se rellena.
+ */
+function loadCached(cache, key, command, args, img) {
+  if (cache.has(key)) {
+    if (cache.get(key)) img.src = cache.get(key);
+    return;
+  }
+  cache.set(key, null);
+  invoke(command, args)
+    .then((url) => { cache.set(key, url); if (url) renderGrid(); })
+    .catch(() => {});
+}
+
+/**
+ * @brief  Crea el icono de un botón: símbolo, icono real de la app o imagen propia.
+ *
+ * @param[in]  button  {Object} Botón.
+ * @return {HTMLElement} Elemento del icono.
+ */
+function iconFor(button) {
+  const icon = button.icon || {};
+  if (icon.kind === 'app' && button.action.type === 'app' && button.action.name) {
+    const img = el('img', 'appicon');
+    img.alt = '';
+    loadCached(appIcons, button.action.name, 'app_icon', { name: button.action.name }, img);
+    return img;
+  }
+  if (icon.kind === 'image' && icon.file) {
+    const img = el('img', 'photo');
+    img.alt = '';
+    loadCached(images, icon.file, 'image_data', { file: icon.file }, img);
+    return img;
+  }
+  const glyph = el('div', 'glyph');
+  glyph.append(symbolSvg(icon.name));
+  return glyph;
+}
+
+/**
+ * @brief  Convierte un archivo de imagen en un PNG cuadrado de 256 px.
+ *
+ * Recorta al centro para que la imagen llene el hueco del botón.
+ *
+ * @param[in]  file  {File} Imagen elegida por el usuario.
+ * @return {Promise<string>} Data URL PNG.
+ */
+function toSquarePng(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const size = 256;
+      const side = Math.min(img.naturalWidth, img.naturalHeight);
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      canvas.getContext('2d').drawImage(
+        img,
+        (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side,
+        0, 0, size, size);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL('image/png'));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('No se pudo leer la imagen')); };
+    img.src = url;
+  });
+}
+
+/**
+ * @brief  Pinta el selector de icono: símbolo, icono de la app o imagen propia.
+ *
+ * @param[in]  kindBox  {HTMLElement} Contenedor del control segmentado.
+ * @param[in]  body     {HTMLElement} Contenedor de las opciones del tipo elegido.
+ * @param[in]  button   {Object} Botón que se edita.
+ * @param[in]  changed  {Function} Se llama tras cada cambio.
+ */
+function renderIconPicker(kindBox, body, button, changed) {
+  const kinds = { symbol: 'Símbolo', image: 'Imagen' };
+  if (button.action.type === 'app') kinds.app = 'App';
+  const current = button.icon.kind;
+
+  for (const [kind, text] of Object.entries(kinds)) {
+    const b = el('button', kind === current ? 'active' : '', text);
+    b.onclick = () => {
+      if (kind === current) return;
+      if (kind === 'symbol') button.icon = { kind: 'symbol', name: 'star' };
+      if (kind === 'app') button.icon = { kind: 'app' };
+      if (kind === 'image') { pickImage(button, changed); return; }
+      changed();
+      renderInspector();
+    };
+    kindBox.append(b);
+  }
+
+  if (current === 'symbol') {
+    const search = el('input');
+    search.placeholder = 'Buscar símbolo (luz, volumen, captura…)';
+    const grid = el('div', 'symbols');
+    const fill = () => {
+      const q = search.value.trim().toLowerCase();
+      grid.innerHTML = '';
+      for (const [name, entry] of Object.entries(KLIK_SYMBOLS)) {
+        if (q && !name.includes(q) && !entry[1].includes(q)) continue;
+        const cell = el('button', name === button.icon.name ? 'active' : '');
+        cell.title = entry[1].split(' ')[0];
+        cell.append(symbolSvg(name));
+        cell.onclick = () => {
+          button.icon = { kind: 'symbol', name };
+          for (const other of grid.children) other.classList.toggle('active', other === cell);
+          changed();
+        };
+        grid.append(cell);
+      }
+    };
+    search.oninput = fill;
+    fill();
+    body.append(search, grid);
+    // Deja a la vista el símbolo elegido aunque esté al final de la lista.
+    requestAnimationFrame(() => {
+      const active = grid.querySelector('.active');
+      if (active) grid.scrollTop = active.offsetTop - grid.clientHeight / 2;
+    });
+  } else if (current === 'image') {
+    const row = el('div', 'row');
+    const change = el('button', 'ghost', 'Cambiar imagen…');
+    change.onclick = () => pickImage(button, changed);
+    row.append(change);
+    body.append(row);
+  } else if (current === 'app') {
+    body.append(el('p', 'hint', 'Se muestra el icono real de la aplicación que abre este botón.'));
+  }
+}
+
+/**
+ * @brief  Abre el selector de archivos y usa la imagen elegida como icono.
+ *
+ * @param[in]  button   {Object} Botón que se edita.
+ * @param[in]  changed  {Function} Se llama tras el cambio.
+ */
+function pickImage(button, changed) {
+  const input = el('input');
+  input.type = 'file';
+  input.accept = 'image/png,image/jpeg,image/gif,image/webp,image/heic';
+  input.onchange = async () => {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    try {
+      const dataUrl = await toSquarePng(file);
+      const name = await invoke('save_image', { dataUrl });
+      images.set(name, dataUrl);
+      button.icon = { kind: 'image', file: name };
+      changed();
+      renderInspector();
+    } catch (err) {
+      $('save-state').className = 'save err';
+      $('save-state').textContent = String(err);
+    }
+  };
+  input.click();
+}
+
+/**
+ * @brief  Selecciona una casilla; si está vacía, crea un botón en ella.
+ *
+ * @param[in]  slot  {number} Casilla pulsada.
+ */
+function selectSlot(slot) {
+  if (!buttonAt(slot)) {
+    currentPage().buttons.push({
+      id: uid('b'),
+      slot,
+      label: 'Nuevo botón',
+      icon: { kind: 'symbol', name: 'star' },
+      color: 'teal',
+      action: DEFAULT_ACTION.shortcut(),
+    });
+    scheduleSave();
+  }
+  state.slot = slot;
+  render();
+}
+
+/**
+ * @brief  Mueve un botón a otra casilla, intercambiándolos si está ocupada.
+ *
+ * @param[in]  from  {number|null} Casilla de origen.
+ * @param[in]  to    {number} Casilla de destino.
+ */
+function moveButton(from, to) {
+  if (from === null || from === to) return renderGrid();
+  const a = buttonAt(from);
+  const b = buttonAt(to);
+  if (a) a.slot = to;
+  if (b) b.slot = from;
+  state.slot = to;
+  state.dragSlot = null;
+  scheduleSave();
+  render();
+}
+
+/**
+ * @brief  Pinta el panel derecho: el botón seleccionado o los datos de la página.
+ */
+function renderInspector() {
+  const panel = $('inspector');
+  panel.innerHTML = '';
+  const button = state.slot === null ? null : buttonAt(state.slot);
+  if (button) {
+    renderButtonInspector(panel, button);
+  } else {
+    renderPageInspector(panel, currentPage());
+  }
+}
+
+/**
+ * @brief  Pinta el formulario de un botón.
+ *
+ * @param[in]  panel   {HTMLElement} Panel donde se pinta.
+ * @param[in]  button  {Object} Botón que se edita.
+ */
+function renderButtonInspector(panel, button) {
+  panel.append($('tpl-button').content.cloneNode(true));
+  const f = (name) => panel.querySelector(`[data-f="${name}"]`);
+  const changed = () => { scheduleSave(); renderGrid(); renderPages(); };
+
+  f('label').value = button.label;
+  f('label').oninput = (e) => { button.label = e.target.value; changed(); };
+  renderIconPicker(f('iconkind'), f('iconbody'), button, changed);
+
+  for (const color of COLORS) {
+    const sw = el('button', `c-${color}${button.color === color ? ' active' : ''}`);
+    sw.title = color;
+    sw.onclick = () => { button.color = color; changed(); renderInspector(); };
+    f('color').append(sw);
+  }
+
+  f('type').value = button.action.type;
+  f('type').onchange = (e) => {
+    button.action = DEFAULT_ACTION[e.target.value]();
+    // Las apps estrenan su icono real; al dejar de ser app, vuelve a un símbolo.
+    if (button.action.type === 'app' && button.icon.kind === 'symbol') button.icon = { kind: 'app' };
+    if (button.action.type !== 'app' && button.icon.kind === 'app') button.icon = { kind: 'symbol', name: 'star' };
+    changed();
+    renderInspector();
+  };
+  renderActionFields(f('fields'), button.action, changed);
+
+  const msg = f('msg');
+  f('test').onclick = async () => {
+    msg.className = 'msg';
+    msg.textContent = 'Probando…';
+    clearTimeout(state.saveTimer);
+    await save();
+    try {
+      await invoke('test_button', { page: currentPage().id, button: button.id });
+      msg.className = 'msg ok';
+      msg.textContent = 'Hecho';
+    } catch (err) {
+      msg.className = 'msg err';
+      msg.textContent = String(err);
+    }
+  };
+  f('delete').onclick = () => {
+    const page = currentPage();
+    page.buttons = page.buttons.filter((b) => b !== button);
+    state.slot = null;
+    scheduleSave();
+    render();
+  };
+}
+
+/**
+ * @brief  Pinta los campos propios de cada tipo de acción.
+ *
+ * @param[in]  box      {HTMLElement} Contenedor de los campos.
+ * @param[in]  action   {Object} Acción que se edita.
+ * @param[in]  changed  {Function} Se llama tras cada cambio.
+ */
+function renderActionFields(box, action, changed) {
+  const input = (label, key, placeholder = '') => {
+    const wrap = el('label', '', label);
+    const field = el('input');
+    field.value = action[key];
+    field.placeholder = placeholder;
+    field.oninput = (e) => { action[key] = e.target.value; changed(); };
+    wrap.append(field);
+    box.append(wrap);
+    return field;
+  };
+  const select = (label, key, options) => {
+    const wrap = el('label', '', label);
+    const field = el('select');
+    for (const [value, text] of Object.entries(options)) {
+      field.append(new Option(text, value, false, value === action[key]));
+    }
+    field.onchange = (e) => { action[key] = e.target.value; changed(); };
+    wrap.append(field);
+    box.append(wrap);
+  };
+
+  switch (action.type) {
+    case 'shortcut': {
+      const field = input('Combinación', 'keys', 'Pulsa las teclas aquí');
+      field.onkeydown = (e) => {
+        const combo = comboFromEvent(e);
+        if (!combo) return;
+        e.preventDefault();
+        field.value = combo;
+        action.keys = combo;
+        changed();
+      };
+      box.append(el('p', 'hint', 'Pulsa la combinación con el campo seleccionado o escríbela (p. ej. cmd+shift+4).'));
+      break;
+    }
+    case 'media':
+      select('Orden', 'command', MEDIA);
+      break;
+    case 'app':
+      input('Nombre de la aplicación', 'name', 'Safari');
+      break;
+    case 'url':
+      input('Dirección', 'url', 'https://oxdabit.com');
+      break;
+    case 'text':
+      input('Texto', 'text', 'Hola desde KLIK');
+      break;
+    case 'script':
+      input('Comando de shell', 'command', 'say "hola"');
+      box.append(el('p', 'hint', 'Se ejecuta con /bin/sh en tu Mac. Úsalo solo con comandos de confianza.'));
+      break;
+    case 'run_shortcut': {
+      const field = input('Nombre del atajo', 'name', 'Luz salón');
+      const list = el('datalist');
+      list.id = 'shortcut-list';
+      field.setAttribute('list', list.id);
+      box.append(list);
+      invoke('list_shortcuts')
+        .then((names) => { for (const n of names) list.append(new Option(n, n)); })
+        .catch(() => {});
+      box.append(el('p', 'hint', 'Crea el atajo en la app Atajos (p. ej. con «Controlar Casa» para un accesorio de HomeKit) y escribe aquí su nombre exacto.'));
+      break;
+    }
+    case 'page': {
+      const pages = Object.fromEntries(state.config.pages.map((p) => [p.id, p.name]));
+      select('Página de destino', 'page_id', pages);
+      break;
+    }
+  }
+}
+
+/**
+ * @brief  Convierte una pulsación de teclado en un atajo de texto.
+ *
+ * @param[in]  e  {KeyboardEvent} Evento de teclado.
+ * @return {string|null} Atajo como "cmd+shift+4", o null si solo hay modificadores o no hay ninguno.
+ */
+function comboFromEvent(e) {
+  const named = {
+    Space: 'space', Enter: 'enter', Tab: 'tab', Escape: 'esc', Backspace: 'delete',
+    ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+    Home: 'home', End: 'end', PageUp: 'pageup', PageDown: 'pagedown',
+  };
+  let key = null;
+  if (named[e.code]) key = named[e.code];
+  else if (/^Key[A-Z]$/.test(e.code)) key = e.code.slice(3).toLowerCase();
+  else if (/^Digit\d$/.test(e.code)) key = e.code.slice(5);
+  else if (/^F\d{1,2}$/.test(e.code)) key = e.code.toLowerCase();
+  else if (e.key.length === 1) key = e.key.toLowerCase();
+  if (!key) return null;
+
+  const mods = [];
+  if (e.metaKey) mods.push('cmd');
+  if (e.ctrlKey) mods.push('ctrl');
+  if (e.altKey) mods.push('alt');
+  if (e.shiftKey) mods.push('shift');
+  // Sin modificadores se deja escribir con normalidad, salvo teclas con nombre.
+  if (!mods.length && !named[e.code] && !/^F\d/.test(e.code)) return null;
+  return [...mods, key].join('+');
+}
+
+/**
+ * @brief  Pinta el formulario de la página actual.
+ *
+ * @param[in]  panel  {HTMLElement} Panel donde se pinta.
+ * @param[in]  page   {Object} Página que se edita.
+ */
+function renderPageInspector(panel, page) {
+  panel.append($('tpl-page').content.cloneNode(true));
+  const f = (name) => panel.querySelector(`[data-f="${name}"]`);
+  const pages = state.config.pages;
+
+  f('name').value = page.name;
+  f('name').oninput = (e) => { page.name = e.target.value || 'Sin nombre'; scheduleSave(); renderPages(); };
+
+  const move = (delta) => {
+    const i = pages.indexOf(page);
+    const j = i + delta;
+    if (j < 0 || j >= pages.length) return;
+    [pages[i], pages[j]] = [pages[j], pages[i]];
+    scheduleSave();
+    render();
+  };
+  f('left').onclick = () => move(-1);
+  f('right').onclick = () => move(1);
+
+  f('delete').disabled = pages.length < 2;
+  f('delete').onclick = () => {
+    if (!confirm(`¿Eliminar la página «${page.name}» y sus botones?`)) return;
+    state.config.pages = pages.filter((p) => p !== page);
+    state.pageId = state.config.pages[0].id;
+    scheduleSave();
+    render();
+  };
+}
+
+/**
+ * @brief  Recorta los botones que queden fuera al reducir la cuadrícula.
+ *
+ * @param[in]  columns  {number} Columnas nuevas.
+ * @param[in]  rows     {number} Filas nuevas.
+ */
+function resizeGrid(columns, rows) {
+  const lost = state.config.pages.reduce(
+    (n, p) => n + p.buttons.filter((b) => b.slot >= columns * rows).length, 0);
+  if (lost && !confirm(`Se eliminarán ${lost} botón(es) que quedan fuera de la cuadrícula. ¿Continuar?`)) {
+    return renderGridSize();
+  }
+  state.config.columns = columns;
+  state.config.rows = rows;
+  for (const p of state.config.pages) p.buttons = p.buttons.filter((b) => b.slot < columns * rows);
+  state.slot = null;
+  scheduleSave();
+  render();
+}
+
+/**
+ * @brief  Pide al backend la URL de conexión y pinta el QR.
+ */
+async function refreshConnection() {
+  const info = await invoke('connection_info');
+  $('qr').innerHTML = info.qr_svg;
+  $('url').textContent = info.url;
+  setClients(info.clients);
+}
+
+/**
+ * @brief  Actualiza el indicador de iPad conectados.
+ *
+ * @param[in]  n  {number} Número de iPad conectados.
+ */
+function setClients(n) {
+  $('clients').className = n > 0 ? 'pill on' : 'pill';
+  $('clients').querySelector('span').textContent =
+    n === 0 ? 'Ningún iPad conectado' : n === 1 ? '1 iPad conectado' : `${n} iPad conectados`;
+}
+
+/**
+ * @brief  Arranca el editor: carga datos y engancha los controles fijos.
+ */
+async function init() {
+  state.config = await invoke('get_config');
+  state.pageId = state.config.pages[0].id;
+  render();
+  await refreshConnection();
+
+  listen('klik://clients', (event) => setClients(event.payload));
+
+  $('add-page').onclick = () => {
+    const page = { id: uid('p'), name: `Página ${state.config.pages.length + 1}`, buttons: [] };
+    state.config.pages.push(page);
+    state.pageId = page.id;
+    state.slot = null;
+    scheduleSave();
+    render();
+  };
+  $('columns').onchange = (e) => resizeGrid(Number(e.target.value), state.config.rows);
+  $('rows').onchange = (e) => resizeGrid(state.config.columns, Number(e.target.value));
+  $('copy-url').onclick = async () => {
+    await navigator.clipboard.writeText($('url').textContent);
+    $('copy-url').textContent = 'Copiado';
+    setTimeout(() => { $('copy-url').textContent = 'Copiar enlace'; }, 1500);
+  };
+  $('renew').onclick = async () => {
+    if (!confirm('Los iPad emparejados tendrán que volver a escanear el código. ¿Renovarlo?')) return;
+    await invoke('regenerate_token');
+    await refreshConnection();
+  };
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'Escape') { state.slot = null; render(); }
+  });
+}
+
+init().catch((err) => {
+  $('save-state').className = 'save err';
+  $('save-state').textContent = `Error al iniciar: ${err}`;
+});

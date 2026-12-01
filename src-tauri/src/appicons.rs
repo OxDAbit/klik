@@ -1,0 +1,124 @@
+/*
+-------------------------------------------------------------------------------
+Name:     src-tauri/src/appicons.rs
+Purpose:  Obtiene el icono real de una aplicación del Mac (el mismo que
+          muestra el Finder) como PNG de 256 px y lo guarda en caché, para
+          los botones de «Abrir aplicación» que no llevan emoji.
+Version:  v0.0.1
+Author:   David Alvarez Medina aka 0xDA_bit
+Created:  01/12/2026
+-------------------------------------------------------------------------------
+*/
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use tauri::AppHandle;
+use tokio::sync::oneshot;
+
+/**
+ * @brief  Devuelve el PNG del icono de una aplicación, usando la caché si existe.
+ *
+ * @param[in]  app        Manejador de Tauri, para usar AppKit en el hilo principal.
+ * @param[in]  cache_dir  Carpeta donde se guardan los iconos ya generados.
+ * @param[in]  name       Nombre de la aplicación tal como se usa en «open -a».
+ * @return Option<Vec<u8>> con el PNG, o None si no se encuentra la aplicación.
+ */
+pub async fn png(app: &AppHandle, cache_dir: &Path, name: &str) -> Option<Vec<u8>> {
+    let safe: String = name
+        .chars()
+        .filter(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_' | '.'))
+        .collect();
+    if safe.trim().is_empty() || safe.len() > 80 {
+        return None;
+    }
+    let cached = cache_dir.join(format!("{safe}.png"));
+    if let Ok(bytes) = fs::read(&cached) {
+        return Some(bytes);
+    }
+
+    let path = find_app(name)?;
+    let (tx, rx) = oneshot::channel();
+    app.run_on_main_thread(move || {
+        let _ = tx.send(render_icon(&path));
+    })
+    .ok()?;
+    let raw = rx.await.ok()??;
+
+    fs::create_dir_all(cache_dir).ok()?;
+    fs::write(&cached, raw).ok()?;
+    // Normaliza el tamaño a 256 px como máximo para no mandar iconos de 1024 al iPad.
+    let _ = Command::new("sips")
+        .args(["-Z", "256"])
+        .arg(&cached)
+        .output();
+    fs::read(&cached).ok()
+}
+
+/**
+ * @brief  Localiza el bundle .app de una aplicación por su nombre.
+ *
+ * Prueba las carpetas habituales y, si no aparece, busca con Spotlight
+ * por nombre visible (así funciona también «Casa» para Home.app).
+ *
+ * @param[in]  name  Nombre de la aplicación.
+ * @return Option<String> con la ruta del .app, o None si no existe.
+ */
+fn find_app(name: &str) -> Option<String> {
+    let home = std::env::var("HOME").unwrap_or_default();
+    let dirs = [
+        "/Applications".to_string(),
+        "/System/Applications".to_string(),
+        "/System/Applications/Utilities".to_string(),
+        "/Applications/Utilities".to_string(),
+        format!("{home}/Applications"),
+    ];
+    for dir in &dirs {
+        let candidate = PathBuf::from(dir).join(format!("{name}.app"));
+        if candidate.exists() {
+            return Some(candidate.to_string_lossy().into_owned());
+        }
+    }
+    let query = format!(
+        "kMDItemContentType == 'com.apple.application-bundle' && (kMDItemDisplayName == '{0}' || kMDItemDisplayName == '{0}.app'c)",
+        name.replace('\'', "")
+    );
+    let out = Command::new("mdfind").arg(query).output().ok()?;
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .next()
+        .map(str::to_string)
+        .filter(|p| !p.is_empty())
+}
+
+/**
+ * @brief  Dibuja el icono de un archivo con AppKit y lo convierte a PNG.
+ *
+ * @param[in]  path  Ruta del .app.
+ * @return Option<Vec<u8>> con el PNG, o None si AppKit no lo pudo generar.
+ */
+#[cfg(target_os = "macos")]
+fn render_icon(path: &str) -> Option<Vec<u8>> {
+    use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSWorkspace};
+    use objc2_foundation::{NSDictionary, NSSize, NSString};
+
+    let image = NSWorkspace::sharedWorkspace().iconForFile(&NSString::from_str(path));
+    image.setSize(NSSize::new(256.0, 256.0));
+    let tiff = image.TIFFRepresentation()?;
+    let rep = NSBitmapImageRep::imageRepWithData(&tiff)?;
+    let png = unsafe {
+        rep.representationUsingType_properties(NSBitmapImageFileType::PNG, &NSDictionary::new())
+    }?;
+    Some(png.to_vec())
+}
+
+/**
+ * @brief  En otros sistemas no hay iconos de aplicación.
+ *
+ * @param[in]  _path  Ruta de la aplicación (sin uso).
+ * @return None siempre.
+ */
+#[cfg(not(target_os = "macos"))]
+fn render_icon(_path: &str) -> Option<Vec<u8>> {
+    None
+}

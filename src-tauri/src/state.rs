@@ -1,0 +1,222 @@
+/*
+-------------------------------------------------------------------------------
+Name:     src-tauri/src/state.rs
+Purpose:  Estado compartido entre la ventana del Mac y el servidor del iPad:
+          configuración, token de emparejamiento, puerto y avisos de cambios.
+Version:  v0.0.1
+Author:   David Alvarez Medina aka 0xDA_bit
+Created:  30/11/2026
+-------------------------------------------------------------------------------
+*/
+
+use crate::config::{self, Config};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, RwLock};
+use tauri::{AppHandle, Emitter};
+use tokio::sync::broadcast;
+
+/// Aviso que el estado envía a cada iPad conectado.
+#[derive(Debug, Clone)]
+pub enum Notice {
+    /// La configuración ha cambiado y hay que volver a pintarla.
+    ConfigChanged,
+    /// El token ha cambiado: los iPad emparejados deben desconectarse.
+    TokenChanged,
+}
+
+/// Estado global de KLIK.
+pub struct AppState {
+    pub app: AppHandle,
+    pub port: u16,
+    /// Carpeta de caché de los iconos de aplicaciones.
+    pub icons_dir: PathBuf,
+    /// Carpeta de las imágenes propias de los botones.
+    pub images_dir: PathBuf,
+    config: RwLock<Config>,
+    token: RwLock<String>,
+    clients: AtomicUsize,
+    notices: broadcast::Sender<Notice>,
+    config_path: PathBuf,
+    token_path: PathBuf,
+}
+
+pub type Shared = Arc<AppState>;
+
+impl AppState {
+    /**
+     * @brief  Crea el estado leyendo configuración y token de la carpeta de la app.
+     *
+     * @param[in]  app   Manejador de la app de Tauri.
+     * @param[in]  dir   Carpeta de datos de KLIK.
+     * @param[in]  port  Puerto en el que escucha el servidor del iPad.
+     * @return Shared con el estado listo para compartir.
+     */
+    pub fn new(app: AppHandle, dir: PathBuf, port: u16) -> Shared {
+        let config_path = dir.join("config.json");
+        let token_path = dir.join("token");
+        let icons_dir = dir.join("icons");
+        let images_dir = dir.join("images");
+        let (notices, _) = broadcast::channel(16);
+        Arc::new(AppState {
+            app,
+            port,
+            icons_dir,
+            images_dir,
+            config: RwLock::new(config::load(&config_path)),
+            token: RwLock::new(config::load_or_create_token(&token_path)),
+            clients: AtomicUsize::new(0),
+            notices,
+            config_path,
+            token_path,
+        })
+    }
+
+    /**
+     * @brief  Copia de la configuración actual.
+     *
+     * @return Config vigente.
+     */
+    pub fn config(&self) -> Config {
+        self.config.read().unwrap().clone()
+    }
+
+    /**
+     * @brief  Valida, guarda y difunde una configuración nueva.
+     *
+     * @param[in]  new_config  Configuración enviada por el editor.
+     * @return Result vacío, o el motivo por el que no se guardó.
+     */
+    pub fn set_config(&self, new_config: Config) -> Result<(), String> {
+        new_config.validate()?;
+        config::save(&self.config_path, &new_config)?;
+        let in_use = new_config.image_files();
+        *self.config.write().unwrap() = new_config;
+        let _ = self.notices.send(Notice::ConfigChanged);
+        self.remove_unused_images(&in_use);
+        Ok(())
+    }
+
+    /**
+     * @brief  Guarda una imagen PNG propia y devuelve su nombre de archivo.
+     *
+     * @param[in]  png  Bytes de la imagen, ya convertida a PNG por el editor.
+     * @return Result con el nombre del archivo, o el motivo del rechazo.
+     */
+    pub fn save_image(&self, png: &[u8]) -> Result<String, String> {
+        const PNG_MAGIC: &[u8] = b"\x89PNG\r\n\x1a\n";
+        if !png.starts_with(PNG_MAGIC) {
+            return Err("La imagen debe ser PNG".into());
+        }
+        if png.len() > 2 * 1024 * 1024 {
+            return Err("La imagen es demasiado grande (máximo 2 MB)".into());
+        }
+        std::fs::create_dir_all(&self.images_dir).map_err(|e| e.to_string())?;
+        let file = format!("{}.png", config::new_token());
+        std::fs::write(self.images_dir.join(&file), png).map_err(|e| e.to_string())?;
+        Ok(file)
+    }
+
+    /**
+     * @brief  Lee una imagen propia por su nombre.
+     *
+     * @param[in]  file  Nombre del archivo (validado con is_image_name).
+     * @return Option<Vec<u8>> con el PNG, o None si no existe o el nombre no es válido.
+     */
+    pub fn read_image(&self, file: &str) -> Option<Vec<u8>> {
+        if !config::is_image_name(file) {
+            return None;
+        }
+        std::fs::read(self.images_dir.join(file)).ok()
+    }
+
+    /**
+     * @brief  Borra las imágenes que ya no usa ningún botón.
+     *
+     * Conserva las de menos de una hora, por si el editor acaba de subir una
+     * y aún no ha guardado la configuración que la usa.
+     *
+     * @param[in]  in_use  Nombres de las imágenes que siguen en uso.
+     */
+    fn remove_unused_images(&self, in_use: &[String]) {
+        let Ok(entries) = std::fs::read_dir(&self.images_dir) else { return };
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let recent = entry
+                .metadata()
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|t| t.elapsed().ok())
+                .is_some_and(|age| age.as_secs() < 3600);
+            if config::is_image_name(&name) && !recent && !in_use.contains(&name) {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+    }
+
+    /**
+     * @brief  Token de emparejamiento actual.
+     *
+     * @return String con el token.
+     */
+    pub fn token(&self) -> String {
+        self.token.read().unwrap().clone()
+    }
+
+    /**
+     * @brief  Comprueba un token sin cortar al primer carácter distinto.
+     *
+     * @param[in]  candidate  Token recibido del iPad.
+     * @return bool true si coincide con el token actual.
+     */
+    pub fn token_matches(&self, candidate: &str) -> bool {
+        let token = self.token.read().unwrap();
+        let (a, b) = (token.as_bytes(), candidate.as_bytes());
+        a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+    }
+
+    /**
+     * @brief  Genera un token nuevo y desconecta los iPad emparejados.
+     *
+     * @return Result vacío, o el error al guardar el token.
+     */
+    pub fn regenerate_token(&self) -> Result<(), String> {
+        let token = config::new_token();
+        std::fs::write(&self.token_path, &token).map_err(|e| e.to_string())?;
+        *self.token.write().unwrap() = token;
+        let _ = self.notices.send(Notice::TokenChanged);
+        Ok(())
+    }
+
+    /**
+     * @brief  Se suscribe a los avisos de cambios.
+     *
+     * @return broadcast::Receiver<Notice> para escuchar los avisos.
+     */
+    pub fn subscribe(&self) -> broadcast::Receiver<Notice> {
+        self.notices.subscribe()
+    }
+
+    /**
+     * @brief  Número de iPad conectados ahora mismo.
+     *
+     * @return usize con el número de conexiones activas.
+     */
+    pub fn clients(&self) -> usize {
+        self.clients.load(Ordering::SeqCst)
+    }
+
+    /**
+     * @brief  Suma o resta una conexión y avisa a la ventana del Mac.
+     *
+     * @param[in]  connected  true al conectarse un iPad y false al irse.
+     */
+    pub fn client_changed(&self, connected: bool) {
+        let n = if connected {
+            self.clients.fetch_add(1, Ordering::SeqCst) + 1
+        } else {
+            self.clients.fetch_sub(1, Ordering::SeqCst) - 1
+        };
+        let _ = self.app.emit("klik://clients", n);
+    }
+}

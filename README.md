@@ -1,1 +1,111 @@
-# klik
+<p align="center">
+  <img src="assets/icon.png" alt="Icono de KLIK" width="128" height="128">
+</p>
+
+<h1 align="center">KLIK</h1>
+
+<p align="center">
+  Convierte tu iPad viejo en una botonera para tu Mac<br>
+  <sub>by <a href="https://oxdabit.com"><img src="assets/oxdabit.png" alt="" width="16" height="16"> <b>0xDA</b> bit</a></sub>
+</p>
+
+<p align="center">
+  <img alt="Versión 0.0.1" src="https://img.shields.io/badge/versi%C3%B3n-0.0.1-f3e5ab?style=flat-square&labelColor=1c3f6e">
+  <img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-f3e5ab?style=flat-square&labelColor=1c3f6e">
+  <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-f3e5ab?style=flat-square&labelColor=1c3f6e&logo=tauri&logoColor=efebe4">
+  <img alt="Rust" src="https://img.shields.io/badge/Rust-backend-f3e5ab?style=flat-square&labelColor=1c3f6e&logo=rust&logoColor=efebe4">
+</p>
+
+KLIK es una app para macOS que convierte cualquier iPad (o tablet con navegador) en una botonera de atajos. El Mac sirve una web por la red local; el iPad la abre, la añades a su pantalla de inicio y cada botón ejecuta algo en el Mac: un atajo de teclado, un control multimedia, abrir una app o una web, escribir un texto o lanzar un comando.
+
+## Qué hace
+
+- **Atajos de teclado**: cualquier combinación (`cmd+shift+4`, `ctrl+alt+t`, `f5`…). En el editor basta con pulsarla.
+- **Multimedia y volumen**: play/pausa, pista siguiente y anterior, subir, bajar y silenciar.
+- **Abrir apps y webs**: por nombre de aplicación o por URL. Si el botón no lleva emoji, el iPad muestra el icono real de la app.
+- **Texto y comandos**: escribe un texto o ejecuta un comando de shell.
+- **HomeKit y Atajos**: lanza cualquier atajo de la app Atajos. Para controlar un accesorio de HomeKit, crea un atajo con «Controlar Casa» y asígnalo a un botón.
+- **Páginas**: varias páginas de botones, con botones para saltar entre ellas.
+- **Editor en el Mac**: cuadrícula configurable (hasta 8×6), colores de marca, arrastrar y soltar, y botón para probar cada acción sin el iPad.
+- **Iconos al estilo macOS**: cada botón lleva un símbolo (129 iconos de [Lucide](https://lucide.dev) con buscador en castellano), el icono real de la app o una imagen propia.
+- **Funciona en iPads antiguos**: la web del iPad está escrita en ES5 y va en Safari desde iOS 10.3.
+
+## Cómo funciona
+
+```
+┌──────────── Mac ────────────┐            ┌──── iPad ────┐
+│  Editor (Tauri, webview)    │            │  Web (PWA)   │
+│        │ comandos           │  wifi/LAN  │  botonera    │
+│  Backend Rust ── axum ──────┼── HTTP ───►│              │
+│    │            WebSocket ◄─┼────────────┤  pulsación   │
+│    └─► enigo / open / sh    │            └──────────────┘
+└─────────────────────────────┘
+```
+
+- El backend en Rust abre un servidor en el puerto `47800` (o el siguiente libre) y sirve la web del iPad, incrustada en el binario.
+- El iPad se empareja escaneando el QR del editor, que lleva un token aleatorio de 128 bits. Sin token no hay conexión, y «Renovar código» desconecta los iPad emparejados.
+- El iPad solo envía qué botón se ha pulsado; la acción se busca siempre en la configuración del Mac, nunca se acepta desde la red.
+- La configuración se guarda en `~/Library/Application Support/com.oxdabit.klik/config.json`.
+
+## Requisitos
+
+- macOS 11 o posterior.
+- [Rust](https://rustup.rs) 1.77 o posterior y Node.js 18 o posterior (solo para compilar).
+- Mac e iPad en la misma red.
+
+## Uso
+
+```bash
+npm install
+npm run dev
+```
+
+Para generar la app (`.app` y `.dmg` en `src-tauri/target/release/bundle/`):
+
+```bash
+npm run build
+```
+
+1. Abre KLIK en el Mac.
+2. Escanea el QR con la cámara del iPad y abre el enlace en Safari.
+3. En Safari, pulsa Compartir → «Añadir a pantalla de inicio» para usarla a pantalla completa.
+4. La primera vez que uses un atajo, macOS pedirá permiso de **Accesibilidad** para KLIK (Ajustes del Sistema → Privacidad y seguridad → Accesibilidad).
+
+## Estructura
+
+```
+klik/
+├── src-tauri/        Backend en Rust (Tauri 2)
+│   └── src/
+│       ├── main.rs       Arranque de la app y la ventana
+│       ├── server.rs     Servidor HTTP + WebSocket para el iPad
+│       ├── actions.rs    Teclas, multimedia, apps, URLs y comandos
+│       ├── config.rs     Modelo de páginas y botones, y guardado
+│       ├── state.rs      Estado compartido y token de emparejamiento
+│       └── commands.rs   Comandos que usa el editor
+├── ui/               Editor del Mac (HTML, CSS y JS)
+├── pad/              Web del iPad (ES5, PWA)
+├── scripts/          build-symbols.mjs: genera los símbolos a partir de Lucide
+└── assets/           Logos
+```
+
+## Pruebas
+
+```bash
+cd src-tauri && cargo test
+```
+
+## Licencia
+
+El código se publica bajo la licencia [MIT](LICENSE). Los símbolos son de Lucide, bajo licencia ISC (ver [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). El logo de 0xDA bit y el icono de KLIK quedan fuera de ella: todos los derechos reservados.
+
+---
+
+<p align="center">
+  <a href="https://oxdabit.com"><img src="assets/oxdabit.png" alt="Isotipo de 0xDA bit" width="56" height="56"></a>
+</p>
+
+<p align="center">
+  <b>0xDA</b> bit · <i>Del boceto al plato</i><br>
+  <sub><a href="https://oxdabit.com">oxdabit.com</a> · <a href="https://www.youtube.com/@0xDAbitLabs">YouTube</a> · <a href="https://github.com/OxDAbit">GitHub</a> · <a href="https://x.com/0xDA_bit">X</a> · <a href="https://www.instagram.com/oxdabitlabs/">Instagram</a></sub>
+</p>

@@ -1,0 +1,435 @@
+/*
+-------------------------------------------------------------------------------
+Name:     src-tauri/src/config.rs
+Purpose:  Modelo de datos de KLIK (páginas, botones y acciones) y su
+          persistencia en disco como JSON dentro de la carpeta de la app.
+Version:  v0.0.1
+Author:   David Alvarez Medina aka 0xDA_bit
+Created:  30/11/2026
+-------------------------------------------------------------------------------
+*/
+
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+
+/// Acción que ejecuta un botón al pulsarlo en el iPad.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Action {
+    /// Combinación de teclas, p. ej. "cmd+shift+4".
+    Shortcut { keys: String },
+    /// Escribe un texto tal cual.
+    Text { text: String },
+    /// Control multimedia: play_pause, next, previous, volume_up, volume_down, mute.
+    Media { command: String },
+    /// Abre una aplicación por nombre, p. ej. "Safari".
+    App { name: String },
+    /// Abre una URL con el navegador predeterminado.
+    Url { url: String },
+    /// Ejecuta un comando de shell con /bin/sh -c.
+    Script { command: String },
+    /// Ejecuta un atajo de la app Atajos por su nombre (p. ej. para HomeKit).
+    RunShortcut { name: String },
+    /// Cambia de página en el iPad (no se ejecuta en el Mac).
+    Page { page_id: String },
+}
+
+/// Icono de un botón.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Icon {
+    /// Símbolo de Lucide por su nombre (p. ej. "play").
+    Symbol { name: String },
+    /// Icono real de la aplicación que abre el botón.
+    App,
+    /// Imagen propia guardada en la carpeta images/ de KLIK.
+    Image { file: String },
+}
+
+impl Default for Icon {
+    /**
+     * @brief  Icono por defecto de un botón nuevo.
+     *
+     * @return Icon con el símbolo de estrella.
+     */
+    fn default() -> Self {
+        Icon::Symbol { name: "star".into() }
+    }
+}
+
+/// Icono tal como puede venir en config.json: el formato actual o un emoji
+/// de la primera versión, que se traduce al símbolo equivalente.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum IconCompat {
+    Current(Icon),
+    Legacy(String),
+}
+
+/**
+ * @brief  Traduce un emoji de la primera versión al símbolo más parecido.
+ *
+ * @param[in]  emoji  Emoji guardado en una configuración antigua.
+ * @return String con el nombre del símbolo de Lucide.
+ */
+fn symbol_for_emoji(emoji: &str) -> String {
+    match emoji.trim_end_matches('\u{fe0f}') {
+        "⏮" => "skip-back",
+        "⏯" => "play",
+        "⏭" => "skip-forward",
+        "🔉" => "volume-1",
+        "🔊" => "volume-2",
+        "🔇" => "volume-x",
+        "📋" => "copy",
+        "📥" => "clipboard-paste",
+        "📸" => "scan-line",
+        "🔍" => "search",
+        "🌐" => "globe",
+        "📁" => "folder",
+        "↩" => "arrow-left",
+        "🎵" => "music",
+        "⌨" => "terminal",
+        _ => "star",
+    }
+    .into()
+}
+
+/// Botón tal como se lee de disco, antes de normalizar el icono.
+#[derive(Deserialize)]
+struct RawButton {
+    id: String,
+    slot: u32,
+    label: String,
+    #[serde(default)]
+    icon: Option<IconCompat>,
+    #[serde(default = "default_color")]
+    color: String,
+    action: Action,
+}
+
+impl From<RawButton> for Button {
+    /**
+     * @brief  Normaliza un botón leído de disco, migrando los emojis antiguos.
+     *
+     * Los botones de «Abrir aplicación» con emoji o sin icono pasan a usar
+     * el icono real de la app; el resto, el símbolo equivalente al emoji.
+     *
+     * @param[in]  raw  Botón tal como estaba en config.json.
+     * @return Button con el icono en el formato actual.
+     */
+    fn from(raw: RawButton) -> Self {
+        let is_app = matches!(raw.action, Action::App { .. });
+        let icon = match raw.icon {
+            Some(IconCompat::Current(icon)) => icon,
+            Some(IconCompat::Legacy(_)) | None if is_app => Icon::App,
+            Some(IconCompat::Legacy(emoji)) => Icon::Symbol { name: symbol_for_emoji(&emoji) },
+            None => Icon::default(),
+        };
+        Button { id: raw.id, slot: raw.slot, label: raw.label, icon, color: raw.color, action: raw.action }
+    }
+}
+
+/// Botón de la cuadrícula.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(from = "RawButton")]
+pub struct Button {
+    pub id: String,
+    /// Posición en la cuadrícula, de izquierda a derecha y de arriba abajo.
+    pub slot: u32,
+    pub label: String,
+    pub icon: Icon,
+    /// Nombre de color de la paleta de marca (teal, mint, coral, amber, graphite).
+    #[serde(default = "default_color")]
+    pub color: String,
+    pub action: Action,
+}
+
+/// Página de botones.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Page {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub buttons: Vec<Button>,
+}
+
+/// Configuración completa que se comparte con el iPad.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Config {
+    pub version: u32,
+    pub columns: u32,
+    pub rows: u32,
+    pub pages: Vec<Page>,
+}
+
+/**
+ * @brief  Color por defecto de un botón.
+ *
+ * @return String con el nombre del color de marca principal ("teal").
+ */
+fn default_color() -> String {
+    "teal".into()
+}
+
+/**
+ * @brief  Crea un botón con los datos indicados.
+ *
+ * @param[in]  id      Identificador único del botón.
+ * @param[in]  slot    Posición en la cuadrícula.
+ * @param[in]  label   Texto del botón.
+ * @param[in]  symbol  Símbolo de Lucide, o "" para usar el icono real de la app.
+ * @param[in]  color   Color de la paleta de marca.
+ * @param[in]  action  Acción que ejecuta.
+ * @return Button ya construido.
+ */
+fn button(id: &str, slot: u32, label: &str, symbol: &str, color: &str, action: Action) -> Button {
+    Button {
+        id: id.into(),
+        slot,
+        label: label.into(),
+        icon: if symbol.is_empty() { Icon::App } else { Icon::Symbol { name: symbol.into() } },
+        color: color.into(),
+        action,
+    }
+}
+
+impl Default for Config {
+    /**
+     * @brief  Configuración inicial con dos páginas de ejemplo.
+     *
+     * @return Config con botones de atajos, multimedia y apps.
+     */
+    fn default() -> Self {
+        let media = |c: &str| Action::Media { command: c.into() };
+        let keys = |k: &str| Action::Shortcut { keys: k.into() };
+        let app = |n: &str| Action::App { name: n.into() };
+        let page = |p: &str| Action::Page { page_id: p.into() };
+        Config {
+            version: 1,
+            columns: 5,
+            rows: 3,
+            pages: vec![
+                Page {
+                    id: "inicio".into(),
+                    name: "Inicio".into(),
+                    buttons: vec![
+                        button("b-prev", 0, "Anterior", "skip-back", "graphite", media("previous")),
+                        button("b-play", 1, "Play / Pausa", "play", "teal", media("play_pause")),
+                        button("b-next", 2, "Siguiente", "skip-forward", "graphite", media("next")),
+                        button("b-voldown", 3, "Bajar vol.", "volume-1", "mint", media("volume_down")),
+                        button("b-volup", 4, "Subir vol.", "volume-2", "mint", media("volume_up")),
+                        button("b-copy", 5, "Copiar", "copy", "teal", keys("cmd+c")),
+                        button("b-paste", 6, "Pegar", "clipboard-paste", "teal", keys("cmd+v")),
+                        button("b-shot", 7, "Captura", "scan-line", "coral", keys("cmd+shift+4")),
+                        button("b-mute", 8, "Silencio", "volume-x", "mint", media("mute")),
+                        button("b-spot", 9, "Spotlight", "search", "amber", keys("cmd+space")),
+                        button("b-web", 10, "oxdabit.com", "globe", "amber", Action::Url { url: "https://oxdabit.com".into() }),
+                        button("b-claude", 11, "Claude", "", "coral", app("Claude")),
+                        button("b-apps", 14, "Apps", "layout-grid", "coral", page("apps")),
+                    ],
+                },
+                Page {
+                    id: "apps".into(),
+                    name: "Apps".into(),
+                    buttons: vec![
+                        button("b-safari", 0, "Safari", "", "teal", app("Safari")),
+                        button("b-music", 1, "Música", "", "coral", app("Music")),
+                        button("b-term", 2, "Terminal", "", "graphite", app("Terminal")),
+                        button("b-finder", 3, "Finder", "", "mint", app("Finder")),
+                        button("b-home", 4, "Casa", "", "amber", app("Home")),
+                        button("b-back", 14, "Volver", "arrow-left", "amber", page("inicio")),
+                    ],
+                },
+            ],
+        }
+    }
+}
+
+impl Config {
+    /**
+     * @brief  Busca un botón por página e identificador.
+     *
+     * @param[in]  page_id    Identificador de la página.
+     * @param[in]  button_id  Identificador del botón.
+     * @return Option<&Button> con el botón, o None si no existe.
+     */
+    pub fn find_button(&self, page_id: &str, button_id: &str) -> Option<&Button> {
+        self.pages
+            .iter()
+            .find(|p| p.id == page_id)?
+            .buttons
+            .iter()
+            .find(|b| b.id == button_id)
+    }
+
+    /**
+     * @brief  Comprueba que la configuración es coherente antes de guardarla.
+     *
+     * @return Result vacío si es válida, o un mensaje de error en castellano.
+     */
+    pub fn validate(&self) -> Result<(), String> {
+        if !(1..=8).contains(&self.columns) || !(1..=6).contains(&self.rows) {
+            return Err("La cuadrícula debe tener entre 1 y 8 columnas y entre 1 y 6 filas".into());
+        }
+        if self.pages.is_empty() {
+            return Err("Tiene que haber al menos una página".into());
+        }
+        let slots = self.columns * self.rows;
+        for page in &self.pages {
+            if page.id.trim().is_empty() || page.name.trim().is_empty() {
+                return Err("Todas las páginas necesitan identificador y nombre".into());
+            }
+            for b in &page.buttons {
+                if b.slot >= slots {
+                    return Err(format!("El botón «{}» queda fuera de la cuadrícula", b.label));
+                }
+                if let Icon::Image { file } = &b.icon {
+                    if !is_image_name(file) {
+                        return Err(format!("La imagen del botón «{}» no es válida", b.label));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /**
+     * @brief  Nombres de las imágenes propias que usa algún botón.
+     *
+     * @return Vec<String> con los nombres de archivo.
+     */
+    pub fn image_files(&self) -> Vec<String> {
+        self.pages
+            .iter()
+            .flat_map(|p| &p.buttons)
+            .filter_map(|b| match &b.icon {
+                Icon::Image { file } => Some(file.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+}
+
+/**
+ * @brief  Comprueba que un nombre de imagen es de los que genera KLIK.
+ *
+ * Solo se aceptan 32 caracteres hexadecimales seguidos de ".png", para que
+ * nadie pueda pedir otros archivos del disco a través del servidor.
+ *
+ * @param[in]  file  Nombre del archivo.
+ * @return bool true si el nombre es válido.
+ */
+pub fn is_image_name(file: &str) -> bool {
+    file.strip_suffix(".png")
+        .is_some_and(|stem| stem.len() == 32 && stem.chars().all(|c| c.is_ascii_hexdigit()))
+}
+
+/**
+ * @brief  Carga la configuración desde disco o crea la de por defecto.
+ *
+ * @param[in]  path  Ruta del archivo config.json.
+ * @return Config leída, o la configuración por defecto si no existe o es inválida.
+ */
+pub fn load(path: &Path) -> Config {
+    match fs::read_to_string(path) {
+        Ok(text) => serde_json::from_str::<Config>(&text)
+            .ok()
+            .filter(|c| c.validate().is_ok())
+            .unwrap_or_else(|| {
+                eprintln!("[klik] config.json no es válido; se usa la configuración por defecto");
+                Config::default()
+            }),
+        Err(_) => {
+            let config = Config::default();
+            let _ = save(path, &config);
+            config
+        }
+    }
+}
+
+/**
+ * @brief  Guarda la configuración en disco de forma atómica.
+ *
+ * @param[in]  path    Ruta del archivo config.json.
+ * @param[in]  config  Configuración que se guarda.
+ * @return Result vacío, o el error de E/S como texto.
+ */
+pub fn save(path: &Path, config: &Config) -> Result<(), String> {
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let tmp: PathBuf = path.with_extension("json.tmp");
+    let text = serde_json::to_string_pretty(config).map_err(|e| e.to_string())?;
+    fs::write(&tmp, text).map_err(|e| e.to_string())?;
+    fs::rename(&tmp, path).map_err(|e| e.to_string())
+}
+
+/**
+ * @brief  Lee el token de emparejamiento o genera uno nuevo.
+ *
+ * @param[in]  path  Ruta del archivo token.
+ * @return String con el token hexadecimal de 32 caracteres.
+ */
+pub fn load_or_create_token(path: &Path) -> String {
+    if let Ok(t) = fs::read_to_string(path) {
+        let t = t.trim().to_string();
+        if t.len() >= 16 {
+            return t;
+        }
+    }
+    let token = new_token();
+    if let Some(dir) = path.parent() {
+        let _ = fs::create_dir_all(dir);
+    }
+    let _ = fs::write(path, &token);
+    token
+}
+
+/**
+ * @brief  Genera un token aleatorio leyendo /dev/urandom.
+ *
+ * @return String hexadecimal de 32 caracteres (128 bits).
+ */
+pub fn new_token() -> String {
+    let mut bytes = [0u8; 16];
+    fs::File::open("/dev/urandom")
+        .and_then(|mut f| f.read_exact(&mut bytes))
+        .expect("no se pudo leer /dev/urandom");
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn migra_emojis_antiguos() {
+        let json = r#"{"version":1,"columns":5,"rows":3,"pages":[{"id":"p","name":"P","buttons":[
+            {"id":"a","slot":0,"label":"Play","icon":"⏯","color":"teal","action":{"type":"media","command":"play_pause"}},
+            {"id":"b","slot":1,"label":"Safari","icon":"🧭","color":"teal","action":{"type":"app","name":"Safari"}},
+            {"id":"c","slot":2,"label":"Raro","icon":"🦄","color":"teal","action":{"type":"url","url":"x"}},
+            {"id":"d","slot":3,"label":"Img","icon":{"kind":"image","file":"0123456789abcdef0123456789abcdef.png"},"action":{"type":"url","url":"x"}}
+        ]}]}"#;
+        let c: Config = serde_json::from_str(json).unwrap();
+        let icons: Vec<&Icon> = c.pages[0].buttons.iter().map(|b| &b.icon).collect();
+        assert_eq!(icons[0], &Icon::Symbol { name: "play".into() });
+        assert_eq!(icons[1], &Icon::App);
+        assert_eq!(icons[2], &Icon::Symbol { name: "star".into() });
+        assert!(c.validate().is_ok());
+        assert_eq!(c.image_files().len(), 1);
+    }
+
+    #[test]
+    fn nombres_de_imagen() {
+        assert!(is_image_name("0123456789abcdef0123456789abcdef.png"));
+        assert!(!is_image_name("../config.json"));
+        assert!(!is_image_name("0123456789abcdef0123456789abcdef.jpg"));
+    }
+
+    #[test]
+    fn config_por_defecto_valida() {
+        assert!(Config::default().validate().is_ok());
+    }
+}

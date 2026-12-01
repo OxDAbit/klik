@@ -1,0 +1,230 @@
+/*
+-------------------------------------------------------------------------------
+Name:     pad/pad.css
+Purpose:  Estilos de la botonera del iPad con la identidad de 0xDA bit:
+          fondo grafito, anillos HUD y acentos teal, coral y amber.
+          Compatible con Safari de iOS 10.3 en adelante.
+Version:  v0.0.1
+Author:   David Alvarez Medina aka 0xDA_bit
+Created:  30/11/2026
+-------------------------------------------------------------------------------
+*/
+
+:root {
+  --bg: #1B1B1A;
+  --panel: #252523;
+  --line: #3A3A37;
+  --text: #F2F1EC;
+  --muted: #9A9992;
+  --teal: #1D9E75;
+  --mint: #5DCAA5;
+  --coral: #F0997B;
+  --amber: #EF9F27;
+  --graphite: #5F5E5A;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, "Inter", "Roboto", "Helvetica Neue", sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+/* Anillos HUD del isotipo, muy tenues, de fondo */
+.hud {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 140vmax;
+  height: 140vmax;
+  margin: -70vmax 0 0 -70vmax;
+  border-radius: 50%;
+  border: 2px solid rgba(29, 158, 117, 0.07);
+  box-shadow: 0 0 0 18vmax rgba(29, 158, 117, 0.025), inset 0 0 0 22vmax rgba(93, 202, 165, 0.025);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.bar, .grid, .tabs { position: relative; z-index: 1; }
+
+.bar {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  height: 56px;
+  padding: 0 20px;
+}
+
+.brand { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+.brand img { margin-right: 10px; }
+.logo { border-radius: 22%; }
+.brand .name { font-weight: 700; letter-spacing: 0.32em; font-size: 15px; }
+
+.page-name {
+  -webkit-flex: 1;
+  flex: 1;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+
+.status { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; font-size: 12px; color: var(--muted); }
+.status i { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); margin-right: 8px; }
+.status.on i { background: var(--mint); box-shadow: 0 0 8px var(--mint); }
+.status.off i { background: var(--coral); }
+
+.grid {
+  -webkit-flex: 1;
+  flex: 1;
+  display: grid;
+  grid-gap: 14px;
+  padding: 6px 20px 14px;
+}
+
+.key {
+  position: relative;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 18px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  -webkit-transition: -webkit-transform 0.08s ease, background 0.15s ease;
+  transition: transform 0.08s ease, background 0.15s ease;
+}
+
+/* Franja de color de marca en la parte superior de cada botón */
+.key::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 18%; right: 18%;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--accent, var(--teal));
+}
+
+/* Símbolo blanco en un círculo del color del botón, como el Centro de control */
+.key .glyph {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  background: var(--accent, var(--teal));
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+}
+.key .glyph svg { width: 32px; height: 32px; }
+.key .appicon { width: 70px; height: 70px; }
+.key .photo { width: 66px; height: 66px; border-radius: 16px; object-fit: cover; }
+.key .label {
+  margin-top: 10px;
+  max-width: 90%;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.key.empty { background: transparent; border: 1px dashed rgba(58, 58, 55, 0.5); }
+.key.empty::before { display: none; }
+
+.key.pressed { -webkit-transform: scale(0.94); transform: scale(0.94); background: #2F2F2C; }
+.key.ok { box-shadow: inset 0 0 0 2px var(--accent, var(--teal)); }
+.key.fail { box-shadow: inset 0 0 0 2px var(--coral); }
+
+.c-teal { --accent: var(--teal); }
+.c-mint { --accent: var(--mint); }
+.c-coral { --accent: var(--coral); }
+.c-amber { --accent: var(--amber); }
+.c-graphite { --accent: var(--graphite); }
+
+.tabs {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-justify-content: center;
+  justify-content: center;
+  padding: 0 20px 16px;
+}
+.tabs button {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  padding: 8px 18px;
+  margin: 0 5px;
+  border-radius: 999px;
+}
+.tabs button.active { border-color: var(--teal); color: var(--text); background: rgba(29, 158, 117, 0.15); }
+
+.notice {
+  position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0;
+  z-index: 5;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  text-align: center;
+  padding: 40px;
+  background: var(--bg);
+}
+.notice h1 { margin: 22px 0 10px; font-size: 24px; font-weight: 600; }
+.notice p { max-width: 420px; color: var(--muted); line-height: 1.5; }
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 70px;
+  z-index: 6;
+  -webkit-transform: translateX(-50%);
+  transform: translateX(-50%);
+  max-width: 80%;
+  padding: 12px 18px;
+  border-radius: 12px;
+  background: #3A2620;
+  border: 1px solid var(--coral);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.hidden { display: none !important; }
