@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Versión 0.0.4" src="https://img.shields.io/badge/versi%C3%B3n-0.0.4-f3e5ab?style=flat-square&labelColor=1c3f6e">
+  <img alt="Versión 0.0.5" src="https://img.shields.io/badge/versi%C3%B3n-0.0.5-f3e5ab?style=flat-square&labelColor=1c3f6e">
   <img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-f3e5ab?style=flat-square&labelColor=1c3f6e">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-f3e5ab?style=flat-square&labelColor=1c3f6e&logo=tauri&logoColor=efebe4">
   <img alt="Rust" src="https://img.shields.io/badge/Rust-backend-f3e5ab?style=flat-square&labelColor=1c3f6e&logo=rust&logoColor=efebe4">
@@ -34,15 +34,12 @@ KLIK es una app para macOS que convierte cualquier iPad (o tablet con navegador)
 
 ## Cómo funciona
 
-```
-┌──────────── Mac ────────────┐            ┌──── iPad ────┐
-│  Editor (Tauri, webview)    │            │  Web (PWA)   │
-│        │ comandos           │  wifi/LAN  │  botonera    │
-│  Backend Rust ── axum ──────┼── HTTP ───►│              │
-│    │            WebSocket ◄─┼────────────┤  pulsación   │
-│    └─► enigo / open / sh    │            └──────────────┘
-└─────────────────────────────┘
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-dark.svg">
+    <img alt="Arquitectura de KLIK: el iPad muestra la botonera que sirve el backend en Rust del Mac; cada pulsación viaja por WebSocket al backend, que busca la acción en la configuración y la ejecuta en macOS." src="assets/architecture.svg" width="896">
+  </picture>
+</p>
 
 - El backend en Rust abre un servidor en el puerto `47800` (o el siguiente libre) y sirve la web del iPad, incrustada en el binario.
 - El iPad se empareja escaneando el QR del editor, que lleva un token aleatorio de 128 bits. Sin token no hay conexión. Con el iPad conectado, el QR se oculta y queda un botón para regenerar la conexión, que crea un token nuevo y desconecta el iPad.
@@ -87,7 +84,7 @@ klik/
 │       └── commands.rs   Comandos que usa el editor
 ├── ui/               Editor del Mac (HTML, CSS y JS)
 ├── pad/              Web del iPad (ES5, PWA)
-├── scripts/          build-symbols.mjs: genera los símbolos a partir de Lucide
+├── scripts/          Generadores de los símbolos (Lucide) y del diagrama del README
 └── assets/           Logos
 ```
 

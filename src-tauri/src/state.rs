@@ -3,7 +3,7 @@
 Name:     src-tauri/src/state.rs
 Purpose:  Estado compartido entre la ventana del Mac y el servidor del iPad:
           configuración, token de emparejamiento, puerto y avisos de cambios.
-Version:  v0.0.2
+Version:  v0.0.5
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -226,6 +226,7 @@ impl AppState {
         self.active_client.store(id, Ordering::SeqCst);
         let _ = self.notices.send(Notice::NewClient(id));
         let _ = self.app.emit("klik://clients", self.clients());
+        crate::tray::set_status(&self.app, true);
         id
     }
 
@@ -253,6 +254,7 @@ impl AppState {
             .is_ok()
         {
             let _ = self.app.emit("klik://clients", self.clients());
+            crate::tray::set_status(&self.app, false);
         }
     }
 }

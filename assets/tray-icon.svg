@@ -1,0 +1,7 @@
+<!-- Icono de KLIK para la barra de menús de macOS (plantilla monocroma: macOS lo tiñe) -->
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <g fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width="150">
+    <path d="M330 170 V854"/>
+    <path d="M760 170 L400 512 L760 854"/>
+  </g>
+</svg>

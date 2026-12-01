@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 28 896 440" width="896" height="440" role="img" aria-labelledby="klik-architecture-title klik-architecture-desc">
+<title id="klik-architecture-title">Arquitectura de KLIK</title>
+<desc id="klik-architecture-desc">El iPad muestra la botonera que sirve el backend en Rust del Mac; cada pulsación viaja por WebSocket al backend, que busca la acción en la configuración y la ejecuta en macOS.</desc>
+<defs>
+<marker id="klik-architecture-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#5F5E5A"/></marker>
+<marker id="klik-architecture-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#0F7A59"/></marker>
+<marker id="klik-architecture-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#A15F08"/></marker>
+</defs>
+<rect x="0" y="28" width="896" height="440" fill="#FFFFFF"/>
+<rect x="24" y="56" width="560" height="336" rx="8" fill="rgba(44,44,42,0.025)" stroke="rgba(44,44,42,0.12)" stroke-width="0.8"/>
+<rect x="40" y="60" width="34" height="14" rx="2" fill="#FFFFFF"/>
+<text x="57.0" y="70" fill="#6B6A65" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.14em">MAC</text>
+<rect x="664" y="56" width="208" height="112" rx="8" fill="rgba(44,44,42,0.025)" stroke="rgba(44,44,42,0.12)" stroke-width="0.8"/>
+<rect x="680" y="60" width="40" height="14" rx="2" fill="#FFFFFF"/>
+<text x="700.0" y="70" fill="#6B6A65" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.14em">IPAD</text>
+<line x1="224" y1="108" x2="316" y2="108" stroke="#5F5E5A" stroke-width="1.2" marker-end="url(#klik-architecture-arrow)"/>
+<rect x="243.5" y="88" width="53" height="13" rx="2" fill="#FFFFFF"/>
+<text x="270" y="97.5" fill="#6B6A65" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.06em">COMANDOS</text>
+<path d="M 320,128 H 280 Q 272,128 272,136 V 220 Q 272,228 264,228 H 228" fill="none" stroke="#5F5E5A" stroke-width="1.2" marker-end="url(#klik-architecture-arrow)"/>
+<rect x="280" y="168" width="75" height="13" rx="2" fill="#FFFFFF"/>
+<text x="285" y="177.5" fill="#6B6A65" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" letter-spacing="0.06em">LEE · GUARDA</text>
+<line x1="420" y1="144" x2="420" y2="196" stroke="#0F7A59" stroke-width="1.6" marker-end="url(#klik-architecture-arrow-accent)"/>
+<rect x="430" y="164" width="48" height="13" rx="2" fill="#FFFFFF"/>
+<text x="435" y="173.5" fill="#0F7A59" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" letter-spacing="0.06em">EJECUTA</text>
+<line x1="420" y1="256" x2="420" y2="308" stroke="#5F5E5A" stroke-width="1.2" marker-end="url(#klik-architecture-arrow)"/>
+<rect x="430" y="276" width="80" height="13" rx="2" fill="#FFFFFF"/>
+<text x="435" y="285.5" fill="#6B6A65" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" letter-spacing="0.06em">TECLAS · APPS</text>
+<line x1="520" y1="104" x2="684" y2="104" stroke="#A15F08" stroke-width="1.2" marker-end="url(#klik-architecture-arrow-link)"/>
+<rect x="566.5" y="84" width="75" height="13" rx="2" fill="#FFFFFF"/>
+<text x="604" y="93.5" fill="#A15F08" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.06em">WEB · CONFIG</text>
+<line x1="688" y1="128" x2="524" y2="128" stroke="#0F7A59" stroke-width="1.6" marker-end="url(#klik-architecture-arrow-accent)"/>
+<rect x="561.0" y="136" width="86" height="13" rx="2" fill="#FFFFFF"/>
+<text x="604" y="145.5" fill="#0F7A59" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.06em">PULSACIÓN · WS</text>
+<rect x="48" y="88" width="176" height="56" rx="6" fill="#FFFFFF"/>
+<rect x="48" y="88" width="176" height="56" rx="6" fill="#FFFFFF" stroke="#2C2C2A" stroke-width="1"/>
+<rect x="56" y="94" width="20" height="12" rx="2" fill="none" stroke="#2C2C2A" stroke-opacity="0.45" stroke-width="0.8"/>
+<text x="66.0" y="103" fill="#2C2C2A" font-size="7" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">UI</text>
+<text x="136.0" y="124" fill="#2C2C2A" font-size="13" font-weight="600" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Editor</text>
+<text x="136.0" y="138" fill="#5F5E5A" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">Tauri · webview</text>
+<rect x="320" y="88" width="200" height="56" rx="6" fill="#FFFFFF"/>
+<rect x="320" y="88" width="200" height="56" rx="6" fill="rgba(29,158,117,0.10)" stroke="#0F7A59" stroke-width="1.4"/>
+<rect x="328" y="94" width="30" height="12" rx="2" fill="none" stroke="#0F7A59" stroke-opacity="0.45" stroke-width="0.8"/>
+<text x="343.0" y="103" fill="#0F7A59" font-size="7" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">CORE</text>
+<text x="420.0" y="124" fill="#2C2C2A" font-size="13" font-weight="600" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Backend Rust</text>
+<text x="420.0" y="138" fill="#5F5E5A" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">axum · :47800</text>
+<rect x="48" y="200" width="176" height="56" rx="6" fill="#FFFFFF"/>
+<rect x="48" y="200" width="176" height="56" rx="6" fill="#F4F3EF" stroke="#2C2C2A" stroke-width="1"/>
+<rect x="56" y="206" width="30" height="12" rx="2" fill="none" stroke="#2C2C2A" stroke-opacity="0.45" stroke-width="0.8"/>
+<text x="71.0" y="215" fill="#2C2C2A" font-size="7" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">DATA</text>
+<text x="136.0" y="236" fill="#2C2C2A" font-size="13" font-weight="600" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Configuración</text>
+<text x="136.0" y="250" fill="#5F5E5A" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">config.json</text>
+<rect x="320" y="200" width="200" height="56" rx="6" fill="#FFFFFF"/>
+<rect x="320" y="200" width="200" height="56" rx="6" fill="#FFFFFF" stroke="#2C2C2A" stroke-width="1"/>
+<rect x="328" y="206" width="20" height="12" rx="2" fill="none" stroke="#2C2C2A" stroke-opacity="0.45" stroke-width="0.8"/>
+<text x="338.0" y="215" fill="#2C2C2A" font-size="7" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">IO</text>
+<text x="420.0" y="236" fill="#2C2C2A" font-size="13" font-weight="600" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Acciones</text>
+<text x="420.0" y="250" fill="#5F5E5A" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">enigo · open · Atajos</text>
+<rect x="48" y="312" width="472" height="56" rx="6" fill="#FFFFFF"/>
+<rect x="48" y="312" width="472" height="56" rx="6" fill="#F4F3EF" stroke="#5F5E5A" stroke-width="1" stroke-dasharray="4,3"/>
+<rect x="56" y="318" width="25" height="12" rx="2" fill="none" stroke="#5F5E5A" stroke-opacity="0.45" stroke-width="0.8"/>
+<text x="68.5" y="327" fill="#5F5E5A" font-size="7" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">SYS</text>
+<text x="284.0" y="348" fill="#2C2C2A" font-size="13" font-weight="600" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">macOS</text>
+<text x="284.0" y="362" fill="#5F5E5A" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">teclado · multimedia · apps · Atajos y HomeKit</text>
+<rect x="688" y="88" width="160" height="56" rx="6" fill="#FFFFFF"/>
+<rect x="688" y="88" width="160" height="56" rx="6" fill="#FFFFFF" stroke="#2C2C2A" stroke-width="1"/>
+<rect x="696" y="94" width="25" height="12" rx="2" fill="none" stroke="#2C2C2A" stroke-opacity="0.45" stroke-width="0.8"/>
+<text x="708.5" y="103" fill="#2C2C2A" font-size="7" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">PWA</text>
+<text x="768.0" y="124" fill="#2C2C2A" font-size="13" font-weight="600" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Botonera</text>
+<text x="768.0" y="138" fill="#5F5E5A" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">Safari · iOS 10.3+</text>
+<line x1="24" y1="412" x2="872" y2="412" stroke="rgba(44,44,42,0.12)" stroke-width="0.8"/>
+<text x="24" y="432" fill="#6B6A65" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" letter-spacing="0.14em">LEYENDA</text>
+<line x1="120" y1="429" x2="144" y2="429" stroke="#0F7A59" stroke-width="1.6"/>
+<text x="152" y="432" fill="#5F5E5A" font-size="10" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">Ruta de una pulsación</text>
+<line x1="298" y1="429" x2="322" y2="429" stroke="#A15F08" stroke-width="1.6"/>
+<text x="330" y="432" fill="#5F5E5A" font-size="10" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">Red local (HTTP y WebSocket)</text>
+<line x1="515" y1="429" x2="539" y2="429" stroke="#5F5E5A" stroke-width="1.6"/>
+<text x="547" y="432" fill="#5F5E5A" font-size="10" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">Dentro del Mac</text>
+<rect x="653" y="424" width="24" height="12" rx="3" fill="#F4F3EF" stroke="#5F5E5A" stroke-dasharray="4,3"/>
+<text x="685" y="432" fill="#5F5E5A" font-size="10" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">Sistema operativo</text>
+</svg>

@@ -4,7 +4,7 @@ Name:     pad/pad.js
 Purpose:  Lógica de la botonera del iPad: se conecta al Mac por WebSocket,
           pinta las páginas de botones y envía cada pulsación. Escrito en
           ES5 para que funcione en Safari de iPads antiguos.
-Version:  v0.0.4
+Version:  v0.0.5
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -219,7 +219,7 @@ Created:  30/11/2026
   }
 
   /**
-   * @brief  Pinta la página actual, la cuadrícula y las pestañas.
+   * @brief  Pinta la página actual y su cuadrícula.
    */
   function render() {
     if (!config) { return; }
@@ -240,7 +240,6 @@ Created:  30/11/2026
     for (var slot = 0; slot < config.columns * config.rows; slot++) {
       grid.appendChild(makeKey(bySlot[slot]));
     }
-    renderTabs();
   }
 
   /**
@@ -354,24 +353,6 @@ Created:  30/11/2026
         el.classList.add(ok ? 'ok' : 'fail');
         setTimeout(function () { el.classList.remove('ok'); el.classList.remove('fail'); }, ok ? 250 : 900);
       })(keys[i]);
-    }
-  }
-
-  /**
-   * @brief  Pinta las pestañas de páginas (solo si hay más de una).
-   */
-  function renderTabs() {
-    var tabs = $('tabs');
-    tabs.innerHTML = '';
-    if (config.pages.length < 2) { return; }
-    for (var i = 0; i < config.pages.length; i++) {
-      (function (page) {
-        var b = document.createElement('button');
-        b.textContent = page.name;
-        if (page.id === pageId) { b.className = 'active'; }
-        b.addEventListener('click', function () { goTo(page.id); }, false);
-        tabs.appendChild(b);
-      })(config.pages[i]);
     }
   }
 

@@ -3,7 +3,7 @@
 Name:     ui/editor.js
 Purpose:  Lógica del editor de KLIK en el Mac: páginas, cuadrícula, botones
           y sus acciones, guardado automático y emparejamiento con QR.
-Version:  v0.0.3
+Version:  v0.0.5
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -971,6 +971,8 @@ async function init() {
   await refreshConnection();
 
   listen('klik://clients', (event) => setClients(event.payload));
+  // «Conectar iPad…» del menú de la barra de menús abre directamente la ventana de conexión.
+  listen('klik://open-connect', () => { setBoardOpen(false); setConnectOpen(true); });
 
   $('toggle-side').append(symbolSvg('panel-left'));
   $('toggle-side').onclick = () => setSideHidden(!document.body.classList.contains('side-hidden'));

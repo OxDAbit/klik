@@ -15,31 +15,42 @@ mod commands;
 mod config;
 mod server;
 mod state;
+mod tray;
 
 use state::AppState;
 use tauri::{Manager, RunEvent, WindowEvent};
+use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
 /**
  * @brief  Arranca la aplicación.
  *
- * Al cerrar la ventana solo se oculta, para que el iPad siga funcionando;
- * se vuelve a abrir desde el Dock y se sale con Cmd+Q.
+ * KLIK arranca sin ventana, como icono en la barra de menús: hace de
+ * servidor del iPad y el editor solo se abre desde ese menú. Al cerrar la
+ * ventana se oculta y el servidor sigue funcionando. En las compilaciones
+ * de distribución se registra para abrirse al iniciar sesión la primera vez.
  */
 fn main() {
     let app = tauri::Builder::default()
+        .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
         .setup(|app| {
+            #[cfg(target_os = "macos")]
+            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             let dir = app.path().app_config_dir()?;
             let (listener, port) = server::bind()?;
             let state = AppState::new(app.handle().clone(), dir, port);
             app.manage(state.clone());
             tauri::async_runtime::spawn(server::serve(listener, state));
+            tray::build(app.handle())?;
+            enable_autostart_once(app.handle(), &app.path().app_config_dir()?);
             println!("[klik] servidor del iPad en el puerto {port}");
             Ok(())
         })
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
-                let _ = window.hide();
+                if let Some(webview) = window.app_handle().get_webview_window(window.label()) {
+                    tray::hide_window(&webview);
+                }
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -58,10 +69,30 @@ fn main() {
 
     app.run(|handle, event| {
         if let RunEvent::Reopen { .. } = event {
-            if let Some(window) = handle.get_webview_window("main") {
-                let _ = window.show();
-                let _ = window.set_focus();
-            }
+            tray::show_window(handle);
         }
     });
+}
+
+/**
+ * @brief  Activa el arranque al iniciar sesión la primera vez que se abre KLIK.
+ *
+ * Solo en compilaciones de distribución, para no registrar el binario de
+ * desarrollo. Deja una marca para no volver a activarlo si el usuario lo
+ * desactiva después desde el menú.
+ *
+ * @param[in]  app  Manejador de la app de Tauri.
+ * @param[in]  dir  Carpeta de datos de KLIK, donde se guarda la marca.
+ */
+fn enable_autostart_once(app: &tauri::AppHandle, dir: &std::path::Path) {
+    if cfg!(debug_assertions) {
+        return;
+    }
+    let mark = dir.join("autostart-configured");
+    if mark.exists() {
+        return;
+    }
+    if app.autolaunch().enable().is_ok() {
+        let _ = std::fs::write(mark, "1");
+    }
 }
