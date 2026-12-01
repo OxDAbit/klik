@@ -16,7 +16,7 @@
   <img alt="Rust" src="https://img.shields.io/badge/Rust-backend-f3e5ab?style=flat-square&labelColor=1c3f6e&logo=rust&logoColor=efebe4">
 </p>
 
-KLIK es una app para macOS que convierte cualquier iPad (o tablet vieja) en una _steam deck_.
+`KLIK` es una app para macOS que convierte cualquier iPad (o tablet vieja) en una _steam deck_.
 Básicamente el Mac se encarga de levantar una web por la red local, el iPad la abre, la añade a su pantalla de inicio y cada botón ejecuta algo en el Mac:
 - Atajo de teclado como Copiar o Pegar
 - Control multimedia
