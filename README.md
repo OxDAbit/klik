@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Versión 0.0.3" src="https://img.shields.io/badge/versi%C3%B3n-0.0.3-f3e5ab?style=flat-square&labelColor=1c3f6e">
+  <img alt="Versión 0.0.4" src="https://img.shields.io/badge/versi%C3%B3n-0.0.4-f3e5ab?style=flat-square&labelColor=1c3f6e">
   <img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-f3e5ab?style=flat-square&labelColor=1c3f6e">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-f3e5ab?style=flat-square&labelColor=1c3f6e&logo=tauri&logoColor=efebe4">
   <img alt="Rust" src="https://img.shields.io/badge/Rust-backend-f3e5ab?style=flat-square&labelColor=1c3f6e&logo=rust&logoColor=efebe4">

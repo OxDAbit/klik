@@ -4,7 +4,7 @@ Name:     pad/pad.js
 Purpose:  Lógica de la botonera del iPad: se conecta al Mac por WebSocket,
           pinta las páginas de botones y envía cada pulsación. Escrito en
           ES5 para que funcione en Safari de iPads antiguos.
-Version:  v0.0.2
+Version:  v0.0.4
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -38,12 +38,32 @@ Created:  30/11/2026
    */
   function readToken() {
     var match = /[?&]t=([0-9a-f]+)/i.exec(window.location.search);
-    if (match) {
-      try { localStorage.setItem(TOKEN_KEY, match[1]); } catch (e) { /* modo privado */ }
-      if (window.history && history.replaceState) { history.replaceState(null, '', '/'); }
-      return match[1];
+    var found = match ? match[1] : null;
+    if (found) {
+      try { localStorage.setItem(TOKEN_KEY, found); } catch (e) { /* modo privado */ }
+    } else {
+      try { found = localStorage.getItem(TOKEN_KEY); } catch (e) { found = null; }
     }
-    try { return localStorage.getItem(TOKEN_KEY); } catch (e) { return null; }
+    if (found) { keepTokenInUrl(found); }
+    return found;
+  }
+
+  /**
+   * @brief  Deja el token en la dirección y en el manifiesto de la web.
+   *
+   * iOS no comparte el almacenamiento entre Safari y la app añadida a la
+   * pantalla de inicio: esa app arranca con la dirección (o el start_url
+   * del manifiesto) que había al añadirla. Con el token ahí, se empareja sola.
+   *
+   * @param[in]  value  {string} Token de emparejamiento.
+   */
+  function keepTokenInUrl(value) {
+    var query = '?t=' + encodeURIComponent(value);
+    if (window.location.search !== query && window.history && history.replaceState) {
+      history.replaceState(null, '', '/' + query);
+    }
+    var link = document.getElementById('manifest');
+    if (link) { link.setAttribute('href', 'manifest.webmanifest' + query); }
   }
 
   /**
@@ -160,6 +180,7 @@ Created:  30/11/2026
    */
   function forget() {
     try { localStorage.removeItem(TOKEN_KEY); } catch (e) { /* nada */ }
+    if (window.history && history.replaceState) { history.replaceState(null, '', '/'); }
     showNotice('Emparejamiento renovado', 'El código de KLIK ha cambiado. Vuelve a escanear el QR desde tu Mac.');
   }
 

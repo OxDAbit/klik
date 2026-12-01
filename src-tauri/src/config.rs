@@ -3,7 +3,7 @@
 Name:     src-tauri/src/config.rs
 Purpose:  Modelo de datos de KLIK (páginas, botones y acciones) y su
           persistencia en disco como JSON dentro de la carpeta de la app.
-Version:  v0.0.3
+Version:  v0.0.4
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -251,6 +251,8 @@ impl Default for Config {
                         button("b-spot", 9, "Spotlight", "search", "amber", system("spotlight")),
                         button("b-web", 10, "oxdabit.com", "brand", "amber", Action::Url { url: "https://oxdabit.com".into() }),
                         button("b-claude", 11, "Claude", "", "coral", app("Claude")),
+                        button("b-github", 12, "GitHub Desktop", "", "graphite", app("GitHub Desktop")),
+                        button("b-vscode", 13, "VS Code", "", "teal", app("Visual Studio Code")),
                         button("b-apps", 14, "Apps", "layout-grid", "coral", page("apps")),
                     ],
                 },

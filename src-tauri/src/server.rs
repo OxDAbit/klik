@@ -5,7 +5,7 @@ Purpose:  Servidor HTTP y WebSocket de la red local. Sirve la web del iPad
           (incrustada en el binario) y recibe las pulsaciones de los botones.
           El iPad solo envía identificadores: la acción se busca siempre en
           la configuración del Mac y nunca se acepta desde la red.
-Version:  v0.0.2
+Version:  v0.0.4
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -103,6 +103,7 @@ pub async fn serve(listener: std::net::TcpListener, state: Shared) {
     let router = Router::new()
         .route("/", get(index))
         .route("/ws", get(ws_upgrade))
+        .route("/manifest.webmanifest", get(manifest))
         .route("/appicon", get(app_icon))
         .route("/image", get(image))
         .route("/{*path}", get(static_file))
@@ -152,6 +153,37 @@ fn embedded(path: &str) -> Response {
         }
         None => (StatusCode::NOT_FOUND, "No encontrado").into_response(),
     }
+}
+
+/**
+ * @brief  Devuelve el manifiesto de la web con el token en start_url.
+ *
+ * Así la app que se añade a la pantalla de inicio del iPad arranca ya
+ * emparejada, porque iOS no le pasa el almacenamiento de Safari. Si el
+ * token no es válido, start_url queda sin él.
+ *
+ * @param[in]  query  Parámetros con el token.
+ * @param[in]  state  Estado compartido de KLIK.
+ * @return Response con el manifiesto en JSON.
+ */
+async fn manifest(Query(query): Query<WsQuery>, State(state): State<Shared>) -> Response {
+    let start_url = if state.token_matches(&query.t) {
+        format!("/?t={}", query.t)
+    } else {
+        "/".to_string()
+    };
+    let mut doc: serde_json::Value = PadFiles::get("manifest.webmanifest")
+        .and_then(|f| serde_json::from_slice(&f.data).ok())
+        .unwrap_or_else(|| json!({ "name": "KLIK" }));
+    doc["start_url"] = json!(start_url);
+    (
+        [
+            (header::CONTENT_TYPE, "application/manifest+json"),
+            (header::CACHE_CONTROL, "no-cache"),
+        ],
+        doc.to_string(),
+    )
+        .into_response()
 }
 
 /**
