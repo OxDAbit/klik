@@ -77,6 +77,7 @@ const SYMBOLS = {
   'upload': 'subir',
   'share': 'compartir',
   'refresh-cw': 'recargar actualizar',
+  'pencil': 'editar lápiz',
   'panel-left': 'panel lateral barra',
   // Apps y web
   'globe': 'web internet navegador',

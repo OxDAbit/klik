@@ -3,7 +3,7 @@
 Name:     ui/editor.js
 Purpose:  Lógica del editor de KLIK en el Mac: páginas, cuadrícula, botones
           y sus acciones, guardado automático y emparejamiento con QR.
-Version:  v0.0.2
+Version:  v0.0.3
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -21,9 +21,18 @@ const MEDIA = {
   volume_down: 'Bajar volumen',
   mute: 'Silenciar',
 };
+const SYSTEM = {
+  spotlight: 'Spotlight',
+  screenshot_area: 'Captura de una zona (archivo)',
+  screenshot_area_clipboard: 'Captura de una zona (portapapeles)',
+  screenshot_full: 'Captura de pantalla completa',
+  screenshot_tool: 'Herramienta de captura y grabación',
+  mission_control: 'Mission Control',
+};
 const DEFAULT_ACTION = {
   shortcut: () => ({ type: 'shortcut', keys: '' }),
   media: () => ({ type: 'media', command: 'play_pause' }),
+  system: () => ({ type: 'system', command: 'spotlight' }),
   app: () => ({ type: 'app', name: '' }),
   url: () => ({ type: 'url', url: 'https://' }),
   text: () => ({ type: 'text', text: '' }),
@@ -32,7 +41,7 @@ const DEFAULT_ACTION = {
   run_shortcut: () => ({ type: 'run_shortcut', name: '' }),
 };
 
-const state = { config: null, pageId: null, slot: null, saveTimer: null, justDragged: false };
+const state = { config: null, pageId: null, slot: null, saveTimer: null, justDragged: false, pageEdit: false, pendingImage: null };
 /** Caché de iconos de aplicaciones: nombre → data URL (o null si no existe). */
 const appIcons = new Map();
 /** Caché de imágenes propias: archivo → data URL. */
@@ -125,10 +134,15 @@ function renderPages() {
   list.innerHTML = '';
   for (const page of state.config.pages) {
     const li = el('li', page.id === currentPage().id ? 'active' : '');
-    li.append(el('span', '', page.name), el('small', '', String(page.buttons.length)));
+    li.title = page.name;
+    // La inicial solo se ve con el menú minimizado.
+    li.append(el('span', 'tok', (page.name.trim()[0] || '·').toUpperCase()),
+      el('span', 'name', page.name), el('small', '', String(page.buttons.length)));
     li.onclick = () => {
       state.pageId = page.id;
       state.slot = null;
+      state.pageEdit = false;
+      state.pendingImage = null;
       render();
     };
     list.append(li);
@@ -193,6 +207,8 @@ function renderGrid() {
  */
 function startDrag(e, from, key) {
   if (e.button !== 0) return;
+  // Evita el arrastre nativo de imágenes de WebKit (cursor «+» de copiar).
+  e.preventDefault();
   const startX = e.clientX;
   const startY = e.clientY;
   const rect = key.getBoundingClientRect();
@@ -215,6 +231,7 @@ function startDrag(e, from, key) {
       ghost.style.width = `${rect.width}px`;
       ghost.style.height = `${rect.height}px`;
       document.body.append(ghost);
+      document.body.classList.add('is-dragging');
       key.classList.add('dragging');
     }
     ghost.style.left = `${rect.left + ev.clientX - startX}px`;
@@ -230,6 +247,7 @@ function startDrag(e, from, key) {
     window.removeEventListener('keydown', onKey);
     if (!ghost) return;
     ghost.remove();
+    document.body.classList.remove('is-dragging');
     key.classList.remove('dragging');
     const to = target ? Number(target.dataset.slot) : null;
     setTarget(null);
@@ -290,18 +308,21 @@ function iconFor(button) {
   if (icon.kind === 'app' && button.action.type === 'app' && button.action.name) {
     const img = el('img', 'appicon');
     img.alt = '';
+    img.draggable = false;
     loadCached(appIcons, button.action.name, 'app_icon', { name: button.action.name }, img);
     return img;
   }
   if (icon.kind === 'image' && icon.file) {
     const img = el('img', 'photo');
     img.alt = '';
+    img.draggable = false;
     loadCached(images, icon.file, 'image_data', { file: icon.file }, img);
     return img;
   }
   if (icon.kind === 'brand') {
     const img = el('img', 'brand-logo');
     img.alt = '';
+    img.draggable = false;
     img.src = 'oxdabit.png';
     return img;
   }
@@ -351,17 +372,24 @@ function toSquarePng(file) {
 function renderIconPicker(kindBox, body, button, changed) {
   const kinds = { symbol: 'Símbolo', image: 'Imagen' };
   if (button.action.type === 'app') kinds.app = 'App';
-  kinds.brand = '0xDA bit';
-  const current = button.icon.kind;
+  // El logo de 0xDA bit no se ofrece: solo lo lleva el botón de oxdabit.com.
+  if (button.icon.kind === 'brand') kinds.brand = '0xDA bit';
+  // «Imagen» puede estar elegida antes de escoger el archivo.
+  const current = state.pendingImage === button.id ? 'image' : button.icon.kind;
 
   for (const [kind, text] of Object.entries(kinds)) {
     const b = el('button', kind === current ? 'active' : '', text);
     b.onclick = () => {
       if (kind === current) return;
+      state.pendingImage = null;
+      if (kind === 'image') {
+        // Primero se marca la opción; el Finder se abre con «Elegir imagen…».
+        if (button.icon.kind !== 'image') state.pendingImage = button.id;
+        renderInspector();
+        return;
+      }
       if (kind === 'symbol') button.icon = { kind: 'symbol', name: 'star' };
       if (kind === 'app') button.icon = { kind: 'app' };
-      if (kind === 'brand') button.icon = { kind: 'brand' };
-      if (kind === 'image') { pickImage(button, changed); return; }
       changed();
       renderInspector();
     };
@@ -397,10 +425,12 @@ function renderIconPicker(kindBox, body, button, changed) {
       if (active) grid.scrollTop = active.offsetTop - grid.clientHeight / 2;
     });
   } else if (current === 'image') {
+    const hasImage = button.icon.kind === 'image';
+    if (!hasImage) body.append(el('p', 'hint', 'Elige una imagen PNG, JPG o HEIC. Se recorta en cuadrado.'));
     const row = el('div', 'row');
-    const change = el('button', 'ghost', 'Cambiar imagen…');
-    change.onclick = () => pickImage(button, changed);
-    row.append(change);
+    const pick = el('button', hasImage ? 'ghost' : 'primary', hasImage ? 'Cambiar imagen…' : 'Elegir imagen…');
+    pick.onclick = () => pickImage(button, changed);
+    row.append(pick);
     body.append(row);
   } else if (current === 'brand') {
     body.append(el('p', 'hint', 'Se muestra el logo de 0xDA bit.'));
@@ -427,6 +457,7 @@ function pickImage(button, changed) {
       const name = await invoke('save_image', { dataUrl });
       images.set(name, dataUrl);
       button.icon = { kind: 'image', file: name };
+      state.pendingImage = null;
       changed();
       renderInspector();
     } catch (err) {
@@ -443,6 +474,8 @@ function pickImage(button, changed) {
  * @param[in]  slot  {number} Casilla pulsada.
  */
 function selectSlot(slot) {
+  state.pageEdit = false;
+  if (state.slot !== slot) state.pendingImage = null;
   if (!buttonAt(slot)) {
     currentPage().buttons.push({
       id: uid('b'),
@@ -482,11 +515,48 @@ function renderInspector() {
   const panel = $('inspector');
   panel.innerHTML = '';
   const button = state.slot === null ? null : buttonAt(state.slot);
+  document.body.classList.toggle('inspector-open', state.slot !== null || state.pageEdit);
   if (button) {
     renderButtonInspector(panel, button);
-  } else {
+  } else if (state.slot !== null) {
+    renderEmptySlot(panel, state.slot);
+  } else if (state.pageEdit) {
     renderPageInspector(panel, currentPage());
+  } else {
+    return;
   }
+  const close = el('button', 'icon-btn insp-close');
+  close.title = 'Cerrar';
+  close.setAttribute('aria-label', 'Cerrar');
+  close.append(symbolSvg('x'));
+  close.onclick = closeInspector;
+  panel.append(close);
+}
+
+/**
+ * @brief  Pinta el panel de una casilla libre (por ejemplo, tras eliminar su botón).
+ *
+ * @param[in]  panel  {HTMLElement} Panel donde se pinta.
+ * @param[in]  slot   {number} Casilla seleccionada.
+ */
+function renderEmptySlot(panel, slot) {
+  panel.append(el('h2', '', 'Casilla libre'));
+  panel.append(el('p', 'hint', 'Esta casilla no tiene botón. Crea uno aquí o elige otra casilla de la cuadrícula.'));
+  const row = el('div', 'row');
+  const create = el('button', 'primary', 'Crear botón');
+  create.onclick = () => selectSlot(slot);
+  row.append(create);
+  panel.append(row);
+}
+
+/**
+ * @brief  Cierra el panel derecho y quita la selección.
+ */
+function closeInspector() {
+  state.slot = null;
+  state.pageEdit = false;
+  state.pendingImage = null;
+  render();
 }
 
 /**
@@ -540,7 +610,8 @@ function renderButtonInspector(panel, button) {
   f('delete').onclick = () => {
     const page = currentPage();
     page.buttons = page.buttons.filter((b) => b !== button);
-    state.slot = null;
+    // La casilla sigue seleccionada: el panel queda abierto mostrándola libre.
+    state.pendingImage = null;
     scheduleSave();
     render();
   };
@@ -591,6 +662,10 @@ function renderActionFields(box, action, changed) {
     }
     case 'media':
       select('Orden', 'command', MEDIA);
+      break;
+    case 'system':
+      select('Función', 'command', SYSTEM);
+      box.append(el('p', 'hint', 'Usa el atajo que tengas configurado en Ajustes del Sistema → Teclado → Funciones rápidas.'));
       break;
     case 'app':
       input('Nombre de la aplicación', 'name', 'Safari');
@@ -681,8 +756,8 @@ function renderPageInspector(panel, page) {
   f('right').onclick = () => move(1);
 
   f('delete').disabled = pages.length < 2;
-  f('delete').onclick = () => {
-    if (!confirm(`¿Eliminar la página «${page.name}» y sus botones?`)) return;
+  f('delete').onclick = async () => {
+    if (!(await askConfirm('Eliminar página', `Se eliminará «${page.name}» con todos sus botones.`, 'Eliminar', 'danger'))) return;
     state.config.pages = pages.filter((p) => p !== page);
     state.pageId = state.config.pages[0].id;
     scheduleSave();
@@ -691,20 +766,115 @@ function renderPageInspector(panel, page) {
 }
 
 /**
- * @brief  Recorta los botones que queden fuera al reducir la cuadrícula.
+ * @brief  Muestra un diálogo propio con varias opciones y espera la respuesta.
+ *
+ * Sustituye a confirm(), que el webview de Tauri no muestra (devuelve
+ * «no» sin preguntar).
+ *
+ * @param[in]  title    {string} Título del diálogo.
+ * @param[in]  text     {string} Explicación.
+ * @param[in]  choices  {Array<{label: string, value: string, kind?: string}>}
+ *                      Botones, de izquierda a derecha; kind es 'primary' o 'danger'.
+ * @return {Promise<string|null>} Valor del botón pulsado, o null si se cancela.
+ */
+function askChoice(title, text, choices) {
+  return new Promise((resolve) => {
+    const overlay = el('div', 'modal');
+    const box = el('div', 'modal-box');
+    box.append(el('h3', '', title), el('p', '', text));
+    const row = el('div', 'row');
+    const close = (value) => {
+      document.removeEventListener('keydown', onKey, true);
+      overlay.remove();
+      resolve(value);
+    };
+    const onKey = (ev) => {
+      if (ev.key === 'Escape') { ev.stopPropagation(); close(null); }
+    };
+    const cancel = el('button', 'ghost', 'Cancelar');
+    cancel.onclick = () => close(null);
+    row.append(cancel);
+    for (const choice of choices) {
+      const btn = el('button', choice.kind || 'primary', choice.label);
+      btn.onclick = () => close(choice.value);
+      row.append(btn);
+    }
+    box.append(row);
+    overlay.append(box);
+    overlay.onclick = (ev) => { if (ev.target === overlay) close(null); };
+    document.addEventListener('keydown', onKey, true);
+    document.body.append(overlay);
+    row.lastChild.focus();
+  });
+}
+
+/**
+ * @brief  Pide confirmación con un diálogo propio.
+ *
+ * @param[in]  title  {string} Título del diálogo.
+ * @param[in]  text   {string} Explicación.
+ * @param[in]  label  {string} Texto del botón que confirma.
+ * @param[in]  kind   {string} Estilo del botón: 'primary' o 'danger'.
+ * @return {Promise<boolean>} true si se confirma.
+ */
+async function askConfirm(title, text, label, kind = 'primary') {
+  return (await askChoice(title, text, [{ label, value: 'ok', kind }])) === 'ok';
+}
+
+/**
+ * @brief  Cambia el tamaño de la cuadrícula conservando la posición de cada botón.
+ *
+ * Cada botón mantiene su fila y su columna. Los que queden fuera (al quitar
+ * columnas o filas) se pueden recolocar en los huecos libres o eliminar.
  *
  * @param[in]  columns  {number} Columnas nuevas.
  * @param[in]  rows     {number} Filas nuevas.
  */
-function resizeGrid(columns, rows) {
-  const lost = state.config.pages.reduce(
-    (n, p) => n + p.buttons.filter((b) => b.slot >= columns * rows).length, 0);
-  if (lost && !confirm(`Se eliminarán ${lost} botón(es) que quedan fuera de la cuadrícula. ¿Continuar?`)) {
-    return renderGridSize();
+async function resizeGrid(columns, rows) {
+  const oldColumns = state.config.columns;
+  const plan = state.config.pages.map((page) => {
+    const kept = [];
+    const outside = [];
+    for (const b of page.buttons) {
+      const r = Math.floor(b.slot / oldColumns);
+      const c = b.slot % oldColumns;
+      if (r < rows && c < columns) kept.push([b, r * columns + c]);
+      else outside.push(b);
+    }
+    return { page, kept, outside };
+  });
+  const lost = plan.reduce((n, p) => n + p.outside.length, 0);
+
+  let relocate = false;
+  if (lost) {
+    const fits = plan.every((p) => p.kept.length + p.outside.length <= columns * rows);
+    const choices = [{ label: 'Eliminar', value: 'delete', kind: 'danger' }];
+    if (fits) choices.push({ label: 'Recolocar', value: 'move', kind: 'primary' });
+    const answer = await askChoice(
+      'Botones fuera de la cuadrícula',
+      `${lost === 1 ? 'Un botón queda' : `${lost} botones quedan`} fuera del nuevo tamaño. ` +
+        (fits ? 'Puedes recolocarlos en los huecos libres o eliminarlos.' : 'No caben en los huecos libres.'),
+      choices);
+    if (!answer) return renderGridSize();
+    relocate = answer === 'move';
+  }
+
+  for (const { page, kept, outside } of plan) {
+    for (const [b, slot] of kept) b.slot = slot;
+    const used = new Set(kept.map(([, slot]) => slot));
+    page.buttons = kept.map(([b]) => b);
+    if (relocate) {
+      let free = 0;
+      for (const b of outside) {
+        while (used.has(free)) free++;
+        b.slot = free;
+        used.add(free);
+        page.buttons.push(b);
+      }
+    }
   }
   state.config.columns = columns;
   state.config.rows = rows;
-  for (const p of state.config.pages) p.buttons = p.buttons.filter((b) => b.slot < columns * rows);
   state.slot = null;
   scheduleSave();
   render();
@@ -726,11 +896,34 @@ async function refreshConnection() {
  * @param[in]  n  {number} Número de iPad conectados.
  */
 function setClients(n) {
-  $('clients').className = n > 0 ? 'pill on' : 'pill';
-  $('clients').querySelector('span').textContent = n > 0 ? 'iPad conectado' : 'Ningún iPad conectado';
-  // Con el iPad conectado no hace falta el QR: solo el botón para regenerar la conexión.
-  $('paired').classList.toggle('hidden', n === 0);
-  $('pairing').classList.toggle('hidden', n > 0);
+  const connected = n > 0;
+  $('ipad-chip').classList.toggle('on', connected);
+  $('ipad-label').textContent = connected ? 'iPad conectado' : 'Conectar iPad';
+  $('ipad-chip').title = connected ? 'iPad conectado' : 'Conectar el iPad';
+  // Con el iPad conectado no hace falta el QR: solo la opción de regenerar la conexión.
+  $('connect-title').textContent = connected ? 'Conexión del iPad' : 'Conectar el iPad';
+  $('paired').classList.toggle('hidden', !connected);
+  $('paired-actions').classList.toggle('hidden', !connected);
+  $('pairing').classList.toggle('hidden', connected);
+}
+
+/**
+ * @brief  Abre o cierra la ventana de conexión del iPad.
+ *
+ * @param[in]  open  {boolean} true para abrirla.
+ */
+function setConnectOpen(open) {
+  $('connect-modal').classList.toggle('hidden', !open);
+}
+
+/**
+ * @brief  Abre o cierra el menú de ajustes de la botonera.
+ *
+ * @param[in]  open  {boolean} true para abrirlo.
+ */
+function setBoardOpen(open) {
+  $('board-pop').classList.toggle('hidden', !open);
+  $('board-btn').setAttribute('aria-expanded', String(open));
 }
 
 /**
@@ -739,7 +932,7 @@ function setClients(n) {
  * @param[in]  question  {string} Pregunta de confirmación.
  */
 async function regenerateConnection(question) {
-  if (!confirm(question)) return;
+  if (!(await askConfirm('Regenerar conexión', question, 'Regenerar'))) return;
   await invoke('regenerate_token');
   await refreshConnection();
   setClients(0);
@@ -762,6 +955,9 @@ function renderTheme() {
  */
 function setSideHidden(hidden) {
   document.body.classList.toggle('side-hidden', hidden);
+  const label = hidden ? 'Mostrar el menú' : 'Minimizar el menú';
+  $('toggle-side').title = label;
+  $('toggle-side').setAttribute('aria-label', label);
   localStorage.setItem('klik.sideHidden', hidden ? '1' : '0');
 }
 
@@ -780,7 +976,24 @@ async function init() {
   $('toggle-side').onclick = () => setSideHidden(!document.body.classList.contains('side-hidden'));
   setSideHidden(localStorage.getItem('klik.sideHidden') === '1');
 
-  $('regenerate').append(symbolSvg('refresh-cw'));
+  $('add-page').append(symbolSvg('plus'));
+  $('edit-page').append(symbolSvg('pencil'));
+  $('edit-page').onclick = () => { state.slot = null; state.pageEdit = true; render(); };
+  $('board-icon').append(symbolSvg('sliders-horizontal'));
+  $('connect-close').append(symbolSvg('x'));
+
+  $('ipad-chip').onclick = () => { setBoardOpen(false); setConnectOpen(true); };
+  $('connect-close').onclick = () => setConnectOpen(false);
+  $('connect-modal').onclick = (e) => { if (e.target === $('connect-modal')) setConnectOpen(false); };
+  $('board-btn').onclick = (e) => {
+    e.stopPropagation();
+    setBoardOpen($('board-pop').classList.contains('hidden'));
+  };
+  $('board-pop').onclick = (e) => e.stopPropagation();
+  document.addEventListener('click', () => setBoardOpen(false));
+  // Sin iPad conectado al abrir KLIK, se muestra directamente el QR.
+  if (!$('ipad-chip').classList.contains('on')) setConnectOpen(true);
+
   $('regenerate').onclick = () => regenerateConnection(
     'Se desconectará el iPad y se generará un código nuevo que tendrás que volver a escanear. ¿Continuar?');
 
@@ -807,7 +1020,11 @@ async function init() {
   $('renew').onclick = () => regenerateConnection('El código actual dejará de valer. ¿Renovarlo?');
   document.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT') return;
-    if (e.key === 'Escape') { state.slot = null; render(); }
+    if (e.key !== 'Escape') return;
+    // Escape cierra primero lo que esté abierto encima y, si no hay nada, deselecciona.
+    if (!$('board-pop').classList.contains('hidden')) return setBoardOpen(false);
+    if (!$('connect-modal').classList.contains('hidden')) return setConnectOpen(false);
+    closeInspector();
   });
 }
 

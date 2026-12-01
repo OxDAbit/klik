@@ -3,7 +3,7 @@
 Name:     src-tauri/src/config.rs
 Purpose:  Modelo de datos de KLIK (páginas, botones y acciones) y su
           persistencia en disco como JSON dentro de la carpeta de la app.
-Version:  v0.0.2
+Version:  v0.0.3
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -24,6 +24,10 @@ pub enum Action {
     Text { text: String },
     /// Control multimedia: play_pause, next, previous, volume_up, volume_down, mute.
     Media { command: String },
+    /// Función de macOS con el atajo que tenga configurado el sistema:
+    /// spotlight, screenshot_area, screenshot_area_clipboard, screenshot_full,
+    /// screenshot_tool o mission_control.
+    System { command: String },
     /// Abre una aplicación por nombre, p. ej. "Safari".
     App { name: String },
     /// Abre una URL con el navegador predeterminado.
@@ -224,6 +228,7 @@ impl Default for Config {
         let keys = |k: &str| Action::Shortcut { keys: k.into() };
         let app = |n: &str| Action::App { name: n.into() };
         let page = |p: &str| Action::Page { page_id: p.into() };
+        let system = |c: &str| Action::System { command: c.into() };
         Config {
             version: 1,
             theme: default_theme(),
@@ -241,9 +246,9 @@ impl Default for Config {
                         button("b-volup", 4, "Subir vol.", "volume-2", "mint", media("volume_up")),
                         button("b-copy", 5, "Copiar", "copy", "teal", keys("cmd+c")),
                         button("b-paste", 6, "Pegar", "clipboard-paste", "teal", keys("cmd+v")),
-                        button("b-shot", 7, "Captura", "scan-line", "coral", keys("cmd+shift+4")),
+                        button("b-shot", 7, "Captura", "scan-line", "coral", system("screenshot_area")),
                         button("b-mute", 8, "Silencio", "volume-x", "mint", media("mute")),
-                        button("b-spot", 9, "Spotlight", "search", "amber", keys("cmd+space")),
+                        button("b-spot", 9, "Spotlight", "search", "amber", system("spotlight")),
                         button("b-web", 10, "oxdabit.com", "brand", "amber", Action::Url { url: "https://oxdabit.com".into() }),
                         button("b-claude", 11, "Claude", "", "coral", app("Claude")),
                         button("b-apps", 14, "Apps", "layout-grid", "coral", page("apps")),

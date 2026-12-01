@@ -5,7 +5,7 @@ Purpose:  Ejecuta en el Mac las acciones de los botones: atajos de teclado,
           texto, multimedia y volumen, abrir apps y URLs y lanzar scripts.
           La inyección de teclas va siempre por el hilo principal, que es
           lo que exige macOS para consultar la distribución del teclado.
-Version:  v0.0.1
+Version:  v0.0.3
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -35,6 +35,10 @@ pub async fn run(app: &AppHandle, action: &Action) -> Result<(), String> {
         Action::Text { text } => {
             let text = text.clone();
             on_main_thread(app, move |enigo| enigo.text(&text).map_err(|e| e.to_string())).await
+        }
+        Action::System { command } => {
+            let combo = system_hotkey(command)?;
+            on_main_thread(app, move |enigo| press_combo(enigo, &combo)).await
         }
         Action::Media { command } => {
             let key = media_key(command)?;
@@ -149,10 +153,79 @@ pub fn parse_shortcut(text: &str) -> Result<Combo, String> {
         f if f.len() > 1 && f.starts_with('f') && f[1..].parse::<u8>().is_ok() => {
             function_key(f[1..].parse().unwrap())?
         }
+        digit if digit.len() == 1 && digit.as_bytes()[0].is_ascii_digit() => digit_key(digit.as_bytes()[0]),
         single if single.chars().count() == 1 => Key::Unicode(single.chars().next().unwrap()),
         other => return Err(format!("Tecla desconocida: «{other}»")),
     };
     Ok(Combo { modifiers, key })
+}
+
+/**
+ * @brief  Tecla física de un dígito de la fila superior del teclado.
+ *
+ * Enigo traduce los caracteres buscando la última tecla que los escribe, y
+ * para los dígitos esa es la del teclado numérico; macOS no reconoce sus
+ * atajos (p. ej. ⌘⇧4) con ella. Por eso los dígitos van por código físico.
+ *
+ * @param[in]  digit  Dígito en ASCII ('0' a '9').
+ * @return Key con el código de la tecla de la fila superior.
+ */
+fn digit_key(digit: u8) -> Key {
+    // Códigos virtuales de macOS de las teclas 0 a 9 de la fila superior.
+    const CODES: [u32; 10] = [29, 18, 19, 20, 21, 23, 22, 26, 28, 25];
+    Key::Other(CODES[(digit - b'0') as usize])
+}
+
+/**
+ * @brief  Lee de las preferencias de macOS el atajo de una función del sistema.
+ *
+ * Usa el atajo que el usuario tenga configurado en Ajustes del Sistema →
+ * Teclado → Funciones rápidas, o el de fábrica si nunca se cambió.
+ *
+ * @param[in]  command  Función: spotlight, screenshot_area, screenshot_area_clipboard,
+ *                      screenshot_full, screenshot_tool o mission_control.
+ * @return Result con la combinación que hay que pulsar, o el motivo del error.
+ */
+fn system_hotkey(command: &str) -> Result<Combo, String> {
+    // Identificador en com.apple.symbolichotkeys, tecla y modificadores de fábrica.
+    let (id, default_key, default_mods): (u32, u32, u64) = match command {
+        "spotlight" => (64, 49, 0x10_0000),
+        "screenshot_full" => (28, 20, 0x12_0000),
+        "screenshot_area" => (30, 21, 0x12_0000),
+        "screenshot_area_clipboard" => (31, 21, 0x16_0000),
+        "screenshot_tool" => (184, 23, 0x12_0000),
+        "mission_control" => (32, 126, 0x04_0000),
+        other => return Err(format!("Función del sistema desconocida: {other}")),
+    };
+    let plist = format!(
+        "{}/Library/Preferences/com.apple.symbolichotkeys.plist",
+        std::env::var("HOME").unwrap_or_default()
+    );
+    let read = |path: &str, fmt: &str| {
+        Command::new("plutil")
+            .args(["-extract", path, fmt, "-o", "-", &plist])
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+    };
+
+    let base = format!("AppleSymbolicHotKeys.{id}");
+    if read(&format!("{base}.enabled"), "raw").as_deref() == Some("false") {
+        return Err("Ese atajo está desactivado en Ajustes del Sistema → Teclado → Funciones rápidas".into());
+    }
+    let (key, mods) = read(&format!("{base}.value.parameters"), "json")
+        .and_then(|json| serde_json::from_str::<Vec<u64>>(&json).ok())
+        .filter(|p| p.len() == 3)
+        .map(|p| (p[1] as u32, p[2]))
+        .unwrap_or((default_key, default_mods));
+
+    let mut modifiers = Vec::new();
+    if mods & 0x04_0000 != 0 { modifiers.push(Key::Control); }
+    if mods & 0x08_0000 != 0 { modifiers.push(Key::Alt); }
+    if mods & 0x02_0000 != 0 { modifiers.push(Key::Shift); }
+    if mods & 0x10_0000 != 0 { modifiers.push(Key::Meta); }
+    Ok(Combo { modifiers, key: Key::Other(key) })
 }
 
 /**
@@ -292,13 +365,21 @@ mod tests {
     fn interpreta_atajos() {
         let c = parse_shortcut("cmd+shift+4").unwrap();
         assert_eq!(c.modifiers, vec![Key::Meta, Key::Shift]);
-        assert_eq!(c.key, Key::Unicode('4'));
+        assert_eq!(c.key, Key::Other(21));
         assert_eq!(parse_shortcut("⌘ + Space").unwrap().key, Key::Space);
         assert_eq!(parse_shortcut("f5").unwrap().key, Key::F5);
         assert_eq!(parse_shortcut("f").unwrap().key, Key::Unicode('f'));
         assert!(parse_shortcut("hyper+a").is_err());
         assert!(parse_shortcut("").is_err());
         assert!(parse_shortcut("f21").is_err());
+    }
+
+    #[test]
+    fn atajos_de_sistema() {
+        let spot = system_hotkey("spotlight").unwrap();
+        assert!(matches!(spot.key, Key::Other(_)));
+        assert!(!spot.modifiers.is_empty());
+        assert!(system_hotkey("teletransporte").is_err());
     }
 
     #[test]

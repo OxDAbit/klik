@@ -2,7 +2,7 @@
 -------------------------------------------------------------------------------
 Name:     ui/editor.css
 Purpose:  Estilos del editor de KLIK en el Mac con la identidad de 0xDA bit.
-Version:  v0.0.2
+Version:  v0.0.3
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -38,14 +38,7 @@ body {
 }
 
 h1 { font-size: 20px; font-weight: 600; }
-h2 {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--muted);
-  margin-bottom: 10px;
-}
+h2 { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 10px; }
 
 button, input, select { font: inherit; color: inherit; }
 input, select {
@@ -75,7 +68,6 @@ button.primary { background: var(--teal); border-color: var(--teal); color: #fff
 button.primary:hover { background: #1A8C68; }
 button.danger { background: transparent; border-color: rgba(240, 153, 123, 0.5); color: var(--coral); }
 button.ghost { background: transparent; }
-.icon-btn { padding: 0 8px; line-height: 22px; background: transparent; }
 
 .row { display: flex; gap: 8px; margin-bottom: 10px; }
 .row > button { flex: 1; }
@@ -85,15 +77,16 @@ button.ghost { background: transparent; }
 .msg.err { color: var(--coral); }
 .msg.ok { color: var(--mint); }
 
-/* Barra superior: deja hueco a los semáforos de la ventana */
+/* Barra superior compacta: los botones de la ventana quedan centrados en
+   ella (trafficLightPosition en tauri.conf.json) y el logo va a su derecha. */
 .top {
   display: flex;
   align-items: center;
-  height: 52px;
-  padding: 0 18px 0 86px;
+  height: 38px;
+  padding: 0 14px 0 80px;
   border-bottom: 1px solid var(--line);
 }
-.brand { display: flex; align-items: center; gap: 10px; flex: 1; }
+.brand { display: flex; align-items: center; gap: 8px; flex: 1; }
 .brand .name { font-weight: 700; letter-spacing: 0.32em; font-size: 14px; }
 .logo { border-radius: 22%; }
 .save { color: var(--muted); font-size: 12px; margin-right: 14px; }
@@ -102,62 +95,168 @@ button.ghost { background: transparent; }
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 5px 12px;
+  padding: 4px 12px;
   border: 1px solid var(--line);
   border-radius: 999px;
+  background: transparent;
   color: var(--muted);
   font-size: 12px;
 }
-.pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--graphite); }
+.pill:hover { color: var(--text); border-color: var(--graphite); }
 .pill.on { color: var(--text); border-color: rgba(29, 158, 117, 0.6); }
-.pill.on i { background: var(--mint); box-shadow: 0 0 8px var(--mint); }
+.pill.on .dot { background: var(--mint); box-shadow: 0 0 6px var(--mint); }
 
+/* Panel derecho: solo aparece al editar un botón o la página */
+body:not(.inspector-open) .inspector { display: none; }
+.inspector { position: relative; }
+.insp-close { position: absolute; top: 12px; right: 12px; }
+.title-row { display: flex; align-items: center; gap: 6px; }
+.title-row .icon-btn { opacity: 0.7; }
+.title-row .icon-btn:hover { opacity: 1; }
 .layout { flex: 1; display: flex; min-height: 0; }
-body.side-hidden .side { display: none; }
 
-.toggle-side {
+/* Menú lateral: solo navegación entre páginas, con el estado del iPad y los
+   ajustes de la botonera al pie. */
+.side { display: flex; flex-direction: column; transition: width 0.15s ease, padding 0.15s ease; }
+.side-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.side-head h2 { margin: 0; }
+.side-actions { display: flex; gap: 2px; }
+.icon-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
+  width: 28px;
   height: 26px;
-  margin-right: 12px;
-  color: var(--muted);
+  padding: 0;
   border-color: transparent;
+  background: transparent;
+  color: var(--muted);
 }
-.toggle-side:hover { color: var(--text); border-color: var(--line); }
-body:not(.side-hidden) .toggle-side { color: var(--mint); }
-.toggle-side svg, .paired svg { width: 17px; height: 17px; }
+.icon-btn:hover { color: var(--text); border-color: var(--line); }
+.icon-btn svg, .chip-icon svg { width: 16px; height: 16px; }
 
-.paired {
+.pages { list-style: none; flex: 1; overflow-y: auto; margin: 0 -6px; padding: 0 6px; }
+.pages li {
   display: flex;
   align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  margin-bottom: 2px;
+  cursor: pointer;
+}
+.pages li .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pages li small { color: var(--muted); }
+.pages li .tok { display: none; }
+.pages li:hover { background: var(--panel-2); }
+.pages li.active { background: rgba(29, 158, 117, 0.16); color: var(--text); }
+
+.side-foot { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  background: transparent;
+  color: var(--muted);
+  text-align: left;
+}
+.chip:hover { color: var(--text); }
+.chip-icon { display: flex; }
+.dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--coral); }
+.chip.on { color: var(--text); }
+.dot.on, .chip.on .dot { background: var(--mint); box-shadow: 0 0 6px var(--mint); }
+
+/* Ajustes de la botonera: se abren a la derecha del botón, sobre la cuadrícula */
+.pop-wrap { position: relative; }
+.popover {
+  position: absolute;
+  left: calc(100% + 12px);
+  bottom: 0;
+  z-index: 60;
+  width: 250px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+}
+.popover h3 { font-size: 13px; font-weight: 600; margin-bottom: 10px; }
+.popover .field { margin-bottom: 0; }
+
+/* Minimizado: iniciales de las páginas y los dos accesos del pie, sin texto */
+body.side-hidden .side { width: 52px; padding: 12px 8px; }
+body.side-hidden .side-head { flex-direction: column; gap: 6px; }
+body.side-hidden .side-head h2, body.side-hidden #add-page { display: none; }
+body.side-hidden .pages { margin: 0; padding: 0; }
+body.side-hidden .pages li { justify-content: center; padding: 4px 0; }
+body.side-hidden .pages li .name, body.side-hidden .pages li small { display: none; }
+body.side-hidden .pages li .tok {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 600;
+}
+body.side-hidden .pages li.active { background: transparent; }
+body.side-hidden .pages li.active .tok { border-color: var(--teal); background: rgba(29, 158, 117, 0.16); }
+body.side-hidden .chip { justify-content: center; padding: 8px 0; }
+body.side-hidden .chip-label { display: none; }
+
+/* Ventana de conexión */
+.modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.modal-head h3 { margin: 0; }
+.connect-box { width: 380px; }
+.connect-box .qr { width: 220px; }
+.modal-box.connect-box .row { justify-content: stretch; }
+.modal-box.connect-box .row > button { flex: 1; }
+.paired {
+  display: flex;
+  align-items: flex-start;
   gap: 10px;
   padding: 12px;
+  margin-bottom: 12px;
   border: 1px solid rgba(29, 158, 117, 0.5);
   border-radius: 10px;
   background: rgba(29, 158, 117, 0.1);
 }
-.paired-text { flex: 1; display: flex; flex-direction: column; gap: 2px; }
-.paired-text span { color: var(--muted); font-size: 11px; }
-.paired .icon-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border-radius: 50%;
-  border-color: var(--line);
-  background: var(--panel-2);
-}
-.paired .icon-btn:hover { color: var(--mint); border-color: var(--teal); }
+.paired .dot { margin-top: 5px; background: var(--mint); box-shadow: 0 0 6px var(--mint); }
+.paired-text { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.paired-text span { color: var(--muted); font-size: 12px; }
 
 /* Vista previa en modo día */
 .grid.pad-light { background: #ECEAE3; border-color: #DEDBD2; }
 .grid.pad-light .key { background: #FFFFFF; border-color: #DEDBD2; color: #2C2C2A; }
 .grid.pad-light .key.empty { background: transparent; color: #B5B2A8; }
 .hidden { display: none !important; }
+
+/* Diálogo propio (el webview no muestra confirm()) */
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+}
+.modal-box {
+  width: 360px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+.modal-box h3 { font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+.modal-box p { color: var(--muted); margin-bottom: 18px; }
+.modal-box .row { margin: 0; justify-content: flex-end; }
+.modal-box .row > button { flex: none; min-width: 84px; }
 
 .side, .inspector {
   width: 270px;
@@ -166,29 +265,15 @@ body:not(.side-hidden) .toggle-side { color: var(--mint); }
   padding: 18px;
   background: var(--panel);
 }
-.side { border-right: 1px solid var(--line); }
+.side { border-right: 1px solid var(--line); width: 230px; overflow: visible; }
+.side .pages { min-height: 0; }
 .inspector { border-left: 1px solid var(--line); width: 290px; }
-.side section { margin-bottom: 20px; }
-.section-head { display: flex; justify-content: space-between; align-items: baseline; }
-
-.pages { list-style: none; }
-.pages li {
-  padding: 8px 10px;
-  border-radius: 7px;
-  margin-bottom: 3px;
-  cursor: pointer;
-  display: flex;
-  justify-content: space-between;
-}
-.pages li:hover { background: var(--panel-2); }
-.pages li.active { background: rgba(29, 158, 117, 0.16); color: var(--text); box-shadow: inset 2px 0 0 var(--teal); }
-.pages li small { color: var(--muted); }
 
 .size { display: flex; gap: 10px; }
 .size label { flex: 1; }
 
 .qr {
-  width: 180px;
+  width: 200px;
   margin: 0 auto;
   aspect-ratio: 1;
   padding: 8px;
@@ -321,6 +406,10 @@ body:not(.side-hidden) .toggle-side { color: var(--mint); }
 .key:hover { border-color: var(--graphite); }
 .key.selected { border-color: var(--teal); box-shadow: 0 0 0 2px rgba(29, 158, 117, 0.45); }
 .key:not(.empty) { cursor: grab; }
+.key, .key * { -webkit-user-drag: none; user-select: none; }
+.key img, .key svg { pointer-events: none; }
+/* Mientras se arrastra, la mano cerrada manda sobre cualquier otro cursor */
+body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
 .key.dragging { opacity: 0.3; }
 .key.ghost {
   position: fixed;

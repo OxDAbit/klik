@@ -4,7 +4,7 @@
 Name:     ui/index.html
 Purpose:  Ventana de KLIK en el Mac: editor de páginas y botones, y datos
           para emparejar el iPad con un código QR.
-Version:  v0.0.2
+Version:  v0.0.3
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -18,65 +18,57 @@ Created:  30/11/2026
 </head>
 <body>
   <header class="top" data-tauri-drag-region>
-    <button class="icon-btn toggle-side" id="toggle-side" title="Mostrar u ocultar el menú lateral"></button>
     <div class="brand" data-tauri-drag-region>
-      <img src="klik.png" alt="" width="26" height="26" class="logo">
-      <span class="name">KLIK</span>
+      <img src="klik.png" alt="" width="22" height="22" class="logo" data-tauri-drag-region>
+      <span class="name" data-tauri-drag-region>KLIK</span>
     </div>
     <div class="save" id="save-state"></div>
-    <div class="pill" id="clients"><i></i><span>Ningún iPad conectado</span></div>
+    <button class="pill" id="ipad-chip" title="Conexión del iPad">
+      <span class="dot"></span><span id="ipad-label">Conectar iPad</span>
+    </button>
   </header>
 
   <div class="layout">
     <aside class="side">
-      <section>
-        <div class="section-head">
-          <h2>Páginas</h2>
-          <button class="icon-btn" id="add-page" title="Añadir página">＋</button>
+      <div class="side-head">
+        <h2>Páginas</h2>
+        <div class="side-actions">
+          <button class="icon-btn" id="add-page" title="Añadir página" aria-label="Añadir página"></button>
+          <button class="icon-btn" id="toggle-side" title="Minimizar el menú" aria-label="Minimizar el menú"></button>
         </div>
-        <ul class="pages" id="pages"></ul>
-      </section>
+      </div>
+      <ul class="pages" id="pages"></ul>
 
-      <section>
-        <h2>Botonera</h2>
-        <div class="size">
-          <label>Columnas <select id="columns"></select></label>
-          <label>Filas <select id="rows"></select></label>
-        </div>
-        <div class="field">
-          <span>Modo</span>
-          <div class="seg" id="theme">
-            <button data-theme="dark">Noche</button>
-            <button data-theme="light">Día</button>
-            <button data-theme="auto">Auto</button>
+      <div class="side-foot">
+        <div class="pop-wrap">
+          <button class="chip" id="board-btn" title="Ajustes de la botonera" aria-expanded="false">
+            <span class="chip-icon" id="board-icon"></span><span class="chip-label">Botonera</span>
+          </button>
+          <div class="popover hidden" id="board-pop" role="dialog" aria-label="Ajustes de la botonera">
+            <h3>Botonera</h3>
+            <div class="size">
+              <label>Columnas <select id="columns"></select></label>
+              <label>Filas <select id="rows"></select></label>
+            </div>
+            <div class="field">
+              <span>Modo</span>
+              <div class="seg" id="theme">
+                <button data-theme="dark">Noche</button>
+                <button data-theme="light">Día</button>
+                <button data-theme="auto">Auto</button>
+              </div>
+            </div>
           </div>
         </div>
-      </section>
-
-      <section class="connect">
-        <h2>Conexión del iPad</h2>
-        <div class="paired hidden" id="paired">
-          <div class="paired-text">
-            <b>iPad conectado</b>
-            <span>Solo se admite un dispositivo a la vez.</span>
-          </div>
-          <button class="icon-btn" id="regenerate" title="Regenerar conexión"></button>
-        </div>
-        <div id="pairing">
-          <div class="qr" id="qr"></div>
-          <p class="hint">Escanea el código con la cámara del iPad (misma red wifi) y, en Safari, usa «Añadir a pantalla de inicio».</p>
-          <code class="url" id="url">…</code>
-          <div class="row">
-            <button class="ghost" id="copy-url">Copiar enlace</button>
-            <button class="ghost" id="renew">Renovar código</button>
-          </div>
-        </div>
-      </section>
+      </div>
     </aside>
 
     <main class="stage">
       <div class="stage-head">
-        <h1 id="page-title">—</h1>
+        <div class="title-row">
+          <h1 id="page-title">—</h1>
+          <button class="icon-btn" id="edit-page" title="Editar la página" aria-label="Editar la página"></button>
+        </div>
         <p>Pulsa una casilla para crear o editar un botón.</p>
       </div>
       <div class="device">
@@ -87,8 +79,36 @@ Created:  30/11/2026
     <aside class="inspector" id="inspector"></aside>
   </div>
 
+  <div class="modal hidden" id="connect-modal">
+    <div class="modal-box connect-box" role="dialog" aria-labelledby="connect-title">
+      <div class="modal-head">
+        <h3 id="connect-title">Conectar el iPad</h3>
+        <button class="icon-btn" id="connect-close" title="Cerrar" aria-label="Cerrar"></button>
+      </div>
+      <div class="paired hidden" id="paired">
+        <span class="dot"></span>
+        <div class="paired-text">
+          <b>iPad conectado</b>
+          <span>Solo se admite un dispositivo a la vez. Al regenerar la conexión, el iPad se desconecta y aparece un código nuevo.</span>
+        </div>
+      </div>
+      <div class="row hidden" id="paired-actions">
+        <button class="ghost" id="regenerate">Regenerar conexión</button>
+      </div>
+      <div id="pairing">
+        <div class="qr" id="qr"></div>
+        <p class="hint">Escanea el código con la cámara del iPad, en la misma red wifi. En Safari, usa «Añadir a pantalla de inicio» para abrir KLIK a pantalla completa.</p>
+        <code class="url" id="url">…</code>
+        <div class="row">
+          <button class="ghost" id="copy-url">Copiar enlace</button>
+          <button class="ghost" id="renew">Renovar código</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <footer class="foot">
-    <span>KLIK v0.0.2</span>
+    <span>KLIK v0.0.3</span>
     <span class="by">by <img src="isotipo.svg" alt="" width="14" height="14"> <b>0xDA</b> bit · <i>Del boceto al plato</i></span>
   </footer>
 
@@ -108,6 +128,7 @@ Created:  30/11/2026
       <select data-f="type">
         <option value="shortcut">Atajo de teclado</option>
         <option value="media">Multimedia y volumen</option>
+        <option value="system">Sistema de macOS</option>
         <option value="app">Abrir aplicación</option>
         <option value="url">Abrir web</option>
         <option value="text">Escribir texto</option>
