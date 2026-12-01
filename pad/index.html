@@ -4,7 +4,7 @@
 Name:     pad/index.html
 Purpose:  Web que abre el iPad: la botonera de KLIK. Se puede añadir a la
           pantalla de inicio para usarla a pantalla completa.
-Version:  v0.0.1
+Version:  v0.0.2
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -18,12 +18,13 @@ Created:  30/11/2026
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="KLIK">
   <meta name="theme-color" content="#1B1B1A">
+  <meta name="color-scheme" content="dark light">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="pad.css">
   <title>KLIK</title>
 </head>
-<body>
+<body class="theme-dark">
   <div class="hud" aria-hidden="true"></div>
 
   <header class="bar">
@@ -43,6 +44,7 @@ Created:  30/11/2026
     <img src="icon-180.png" alt="" width="88" height="88" class="logo">
     <h1 id="notice-title">Empareja este iPad</h1>
     <p id="notice-text">Abre KLIK en tu Mac y escanea el código QR con la cámara del iPad.</p>
+    <button id="notice-action" class="hidden"></button>
   </section>
 
   <div class="toast hidden" id="toast"></div>

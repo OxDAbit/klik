@@ -4,7 +4,7 @@
 Name:     ui/index.html
 Purpose:  Ventana de KLIK en el Mac: editor de páginas y botones, y datos
           para emparejar el iPad con un código QR.
-Version:  v0.0.1
+Version:  v0.0.2
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -18,6 +18,7 @@ Created:  30/11/2026
 </head>
 <body>
   <header class="top" data-tauri-drag-region>
+    <button class="icon-btn toggle-side" id="toggle-side" title="Mostrar u ocultar el menú lateral"></button>
     <div class="brand" data-tauri-drag-region>
       <img src="klik.png" alt="" width="26" height="26" class="logo">
       <span class="name">KLIK</span>
@@ -37,21 +38,38 @@ Created:  30/11/2026
       </section>
 
       <section>
-        <h2>Cuadrícula</h2>
+        <h2>Botonera</h2>
         <div class="size">
           <label>Columnas <select id="columns"></select></label>
           <label>Filas <select id="rows"></select></label>
         </div>
+        <div class="field">
+          <span>Modo</span>
+          <div class="seg" id="theme">
+            <button data-theme="dark">Noche</button>
+            <button data-theme="light">Día</button>
+            <button data-theme="auto">Auto</button>
+          </div>
+        </div>
       </section>
 
       <section class="connect">
-        <h2>Conectar el iPad</h2>
-        <div class="qr" id="qr"></div>
-        <p class="hint">Escanea el código con la cámara del iPad (misma red wifi) y, en Safari, usa «Añadir a pantalla de inicio».</p>
-        <code class="url" id="url">…</code>
-        <div class="row">
-          <button class="ghost" id="copy-url">Copiar enlace</button>
-          <button class="ghost" id="renew">Renovar código</button>
+        <h2>Conexión del iPad</h2>
+        <div class="paired hidden" id="paired">
+          <div class="paired-text">
+            <b>iPad conectado</b>
+            <span>Solo se admite un dispositivo a la vez.</span>
+          </div>
+          <button class="icon-btn" id="regenerate" title="Regenerar conexión"></button>
+        </div>
+        <div id="pairing">
+          <div class="qr" id="qr"></div>
+          <p class="hint">Escanea el código con la cámara del iPad (misma red wifi) y, en Safari, usa «Añadir a pantalla de inicio».</p>
+          <code class="url" id="url">…</code>
+          <div class="row">
+            <button class="ghost" id="copy-url">Copiar enlace</button>
+            <button class="ghost" id="renew">Renovar código</button>
+          </div>
         </div>
       </section>
     </aside>
@@ -70,7 +88,7 @@ Created:  30/11/2026
   </div>
 
   <footer class="foot">
-    <span>KLIK v0.0.1</span>
+    <span>KLIK v0.0.2</span>
     <span class="by">by <img src="isotipo.svg" alt="" width="14" height="14"> <b>0xDA</b> bit · <i>Del boceto al plato</i></span>
   </footer>
 

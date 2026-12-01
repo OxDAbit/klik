@@ -5,7 +5,7 @@ Purpose:  Genera pad/symbols.js y ui/symbols.js con la selección de símbolos
           de Lucide que ofrece KLIK, cada uno con palabras clave en
           castellano para el buscador del editor.
           Uso: node scripts/build-symbols.mjs
-Version:  v0.0.1
+Version:  v0.0.2
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  01/12/2026
 -------------------------------------------------------------------------------
@@ -77,6 +77,7 @@ const SYMBOLS = {
   'upload': 'subir',
   'share': 'compartir',
   'refresh-cw': 'recargar actualizar',
+  'panel-left': 'panel lateral barra',
   // Apps y web
   'globe': 'web internet navegador',
   'link': 'enlace url',
@@ -175,7 +176,7 @@ const header = `/*
 Name:     <ruta>
 Purpose:  Símbolos de KLIK (selección de Lucide ${version}, licencia ISC).
           Archivo generado por scripts/build-symbols.mjs: no editar a mano.
-Version:  v0.0.1
+Version:  v0.0.2
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  01/12/2026
 -------------------------------------------------------------------------------

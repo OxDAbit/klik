@@ -3,7 +3,7 @@
 Name:     src-tauri/src/config.rs
 Purpose:  Modelo de datos de KLIK (páginas, botones y acciones) y su
           persistencia en disco como JSON dentro de la carpeta de la app.
-Version:  v0.0.1
+Version:  v0.0.2
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -46,6 +46,8 @@ pub enum Icon {
     App,
     /// Imagen propia guardada en la carpeta images/ de KLIK.
     Image { file: String },
+    /// Logo de 0xDA bit, incluido en la app.
+    Brand,
 }
 
 impl Default for Icon {
@@ -159,6 +161,9 @@ pub struct Page {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Config {
     pub version: u32,
+    /// Tema de la botonera del iPad: "dark" (noche), "light" (día) o "auto".
+    #[serde(default = "default_theme")]
+    pub theme: String,
     pub columns: u32,
     pub rows: u32,
     pub pages: Vec<Page>,
@@ -174,12 +179,21 @@ fn default_color() -> String {
 }
 
 /**
+ * @brief  Tema por defecto de la botonera.
+ *
+ * @return String con el tema de noche ("dark").
+ */
+fn default_theme() -> String {
+    "dark".into()
+}
+
+/**
  * @brief  Crea un botón con los datos indicados.
  *
  * @param[in]  id      Identificador único del botón.
  * @param[in]  slot    Posición en la cuadrícula.
  * @param[in]  label   Texto del botón.
- * @param[in]  symbol  Símbolo de Lucide, o "" para usar el icono real de la app.
+ * @param[in]  symbol  Símbolo de Lucide, "" para el icono real de la app o "brand" para el logo de 0xDA bit.
  * @param[in]  color   Color de la paleta de marca.
  * @param[in]  action  Acción que ejecuta.
  * @return Button ya construido.
@@ -189,7 +203,11 @@ fn button(id: &str, slot: u32, label: &str, symbol: &str, color: &str, action: A
         id: id.into(),
         slot,
         label: label.into(),
-        icon: if symbol.is_empty() { Icon::App } else { Icon::Symbol { name: symbol.into() } },
+        icon: match symbol {
+            "" => Icon::App,
+            "brand" => Icon::Brand,
+            name => Icon::Symbol { name: name.into() },
+        },
         color: color.into(),
         action,
     }
@@ -208,6 +226,7 @@ impl Default for Config {
         let page = |p: &str| Action::Page { page_id: p.into() };
         Config {
             version: 1,
+            theme: default_theme(),
             columns: 5,
             rows: 3,
             pages: vec![
@@ -225,7 +244,7 @@ impl Default for Config {
                         button("b-shot", 7, "Captura", "scan-line", "coral", keys("cmd+shift+4")),
                         button("b-mute", 8, "Silencio", "volume-x", "mint", media("mute")),
                         button("b-spot", 9, "Spotlight", "search", "amber", keys("cmd+space")),
-                        button("b-web", 10, "oxdabit.com", "globe", "amber", Action::Url { url: "https://oxdabit.com".into() }),
+                        button("b-web", 10, "oxdabit.com", "brand", "amber", Action::Url { url: "https://oxdabit.com".into() }),
                         button("b-claude", 11, "Claude", "", "coral", app("Claude")),
                         button("b-apps", 14, "Apps", "layout-grid", "coral", page("apps")),
                     ],
@@ -272,6 +291,9 @@ impl Config {
     pub fn validate(&self) -> Result<(), String> {
         if !(1..=8).contains(&self.columns) || !(1..=6).contains(&self.rows) {
             return Err("La cuadrícula debe tener entre 1 y 8 columnas y entre 1 y 6 filas".into());
+        }
+        if !matches!(self.theme.as_str(), "dark" | "light" | "auto") {
+            return Err("El tema debe ser de día, de noche o automático".into());
         }
         if self.pages.is_empty() {
             return Err("Tiene que haber al menos una página".into());

@@ -4,7 +4,7 @@ Name:     pad/pad.js
 Purpose:  Lógica de la botonera del iPad: se conecta al Mac por WebSocket,
           pinta las páginas de botones y envía cada pulsación. Escrito en
           ES5 para que funcione en Safari de iPads antiguos.
-Version:  v0.0.1
+Version:  v0.0.2
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -24,6 +24,7 @@ Created:  30/11/2026
   var toastTimer = null;
   var lastTouch = 0;
   var token = null;
+  var stopped = false;
 
   var $ = function (id) { return document.getElementById(id); };
 
@@ -48,12 +49,18 @@ Created:  30/11/2026
   /**
    * @brief  Muestra la pantalla de aviso a pantalla completa.
    *
-   * @param[in]  title  {string} Título del aviso.
-   * @param[in]  text   {string} Explicación del aviso.
+   * @param[in]  title   {string} Título del aviso.
+   * @param[in]  text    {string} Explicación del aviso.
+   * @param[in]  label   {string} Texto del botón de acción (opcional).
+   * @param[in]  action  {Function} Se ejecuta al pulsar el botón (opcional).
    */
-  function showNotice(title, text) {
+  function showNotice(title, text, label, action) {
     $('notice-title').textContent = title;
     $('notice-text').textContent = text;
+    var btn = $('notice-action');
+    btn.className = label ? '' : 'hidden';
+    btn.textContent = label || '';
+    btn.onclick = action || null;
     $('notice').className = 'notice';
   }
 
@@ -111,22 +118,41 @@ Created:  30/11/2026
       try { msg = JSON.parse(event.data); } catch (e) { return; }
       if (msg.type === 'config') {
         config = msg.config;
+        document.body.className = 'theme-' + (config.theme || 'dark');
         render();
       } else if (msg.type === 'result') {
         flash(msg.button, msg.ok);
         if (!msg.ok && msg.error) { toast(msg.error); }
       } else if (msg.type === 'bye' && msg.reason === 'token') {
         forget();
+      } else if (msg.type === 'bye' && msg.reason === 'replaced') {
+        replaced();
       }
     };
 
     socket.onclose = function () {
       clearInterval(pingTimer);
-      if (!readToken()) { return; }
+      if (stopped || !readToken()) { return; }
       setStatus('off', 'Sin conexión');
       setTimeout(function () { connect(token); }, retryDelay);
       retryDelay = Math.min(retryDelay * 2, 15000);
     };
+  }
+
+  /**
+   * @brief  Se desconecta porque otro dispositivo ha ocupado la conexión.
+   *
+   * No reintenta solo, para no echar al otro dispositivo en bucle: espera a
+   * que se pulse «Usar este iPad».
+   */
+  function replaced() {
+    stopped = true;
+    setStatus('off', 'Desconectado');
+    showNotice('Conectado en otro dispositivo',
+      'KLIK solo admite un dispositivo a la vez y otro acaba de conectarse.', 'Usar este iPad', function () {
+        stopped = false;
+        connect(token);
+      });
   }
 
   /**
@@ -255,6 +281,13 @@ Created:  30/11/2026
       img.className = 'photo';
       img.alt = '';
       img.src = '/image?t=' + t + '&file=' + encodeURIComponent(icon.file);
+      return img;
+    }
+    if (icon.kind === 'brand') {
+      img = document.createElement('img');
+      img.className = 'brand-logo';
+      img.alt = '';
+      img.src = 'oxdabit.png';
       return img;
     }
     var entry = KLIK_SYMBOLS[icon.name] || KLIK_SYMBOLS.star;

@@ -5,7 +5,7 @@ Purpose:  Servidor HTTP y WebSocket de la red local. Sirve la web del iPad
           (incrustada en el binario) y recibe las pulsaciones de los botones.
           El iPad solo envía identificadores: la acción se busca siempre en
           la configuración del Mac y nunca se acepta desde la red.
-Version:  v0.0.1
+Version:  v0.0.2
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -225,15 +225,16 @@ async fn ws_upgrade(
  * @brief  Atiende a un iPad conectado hasta que se desconecta.
  *
  * Le envía la configuración al entrar y cada vez que cambia, ejecuta las
- * pulsaciones que recibe y le devuelve el resultado de cada una.
+ * pulsaciones que recibe y le devuelve el resultado de cada una. Solo hay
+ * un dispositivo a la vez: al conectarse otro, este recibe «bye» y se cierra.
  *
  * @param[in]  socket  Conexión WebSocket con el iPad.
  * @param[in]  state   Estado compartido de KLIK.
  */
 async fn client(socket: WebSocket, state: Shared) {
-    state.client_changed(true);
     let (mut sink, mut stream) = socket.split();
     let mut notices = state.subscribe();
+    let me = state.claim_client();
     let (out_tx, mut out_rx) = mpsc::unbounded_channel::<String>();
 
     let config_msg = |state: &Shared| json!({ "type": "config", "config": state.config() }).to_string();
@@ -251,6 +252,14 @@ async fn client(socket: WebSocket, state: Shared) {
                     let _ = sink.send(Message::Text(bye.into())).await;
                     break;
                 }
+                Ok(Notice::NewClient(id)) if id != me => {
+                    let bye = json!({ "type": "bye", "reason": "replaced" }).to_string();
+                    let _ = sink.send(Message::Text(bye.into())).await;
+                    break;
+                }
+                Ok(Notice::NewClient(_)) => {}
+                // Si se han perdido avisos, se comprueba a mano si sigue siendo el activo.
+                Err(_) if !state.is_active(me) => break,
                 Err(_) => { let _ = out_tx.send(config_msg(&state)); }
             },
             msg = stream.next() => match msg {
@@ -261,7 +270,7 @@ async fn client(socket: WebSocket, state: Shared) {
         }
     }
     let _ = sink.close().await;
-    state.client_changed(false);
+    state.release_client(me);
 }
 
 /**

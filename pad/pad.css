@@ -4,7 +4,7 @@ Name:     pad/pad.css
 Purpose:  Estilos de la botonera del iPad con la identidad de 0xDA bit:
           fondo grafito, anillos HUD y acentos teal, coral y amber.
           Compatible con Safari de iOS 10.3 en adelante.
-Version:  v0.0.1
+Version:  v0.0.2
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -28,7 +28,6 @@ Created:  30/11/2026
 html, body {
   height: 100%;
   overflow: hidden;
-  background: var(--bg);
   color: var(--text);
   font-family: -apple-system, "Inter", "Roboto", "Helvetica Neue", sans-serif;
   -webkit-user-select: none;
@@ -38,6 +37,7 @@ html, body {
 }
 
 body {
+  background: var(--bg);
   display: -webkit-flex;
   display: flex;
   -webkit-flex-direction: column;
@@ -146,6 +146,7 @@ body {
 }
 .key .glyph svg { width: 32px; height: 32px; }
 .key .appicon { width: 70px; height: 70px; }
+.key .brand-logo { width: 72px; height: 72px; }
 .key .photo { width: 66px; height: 66px; border-radius: 16px; object-fit: cover; }
 .key .label {
   margin-top: 10px;
@@ -225,6 +226,45 @@ body {
   border: 1px solid var(--coral);
   color: var(--text);
   font-size: 14px;
+}
+
+.notice button {
+  -webkit-appearance: none;
+  appearance: none;
+  margin-top: 22px;
+  padding: 12px 26px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--teal);
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* Modo día */
+body.theme-light {
+  --bg: #F2F1EC;
+  --panel: #FFFFFF;
+  --line: #DEDBD2;
+  --text: #2C2C2A;
+  --muted: #5F5E5A;
+}
+body.theme-light .key.pressed { background: #E8E6DF; }
+body.theme-light .toast { background: #FBE9E2; }
+body.theme-light .hud { border-color: rgba(29, 158, 117, 0.12); }
+
+/* Automático: sigue el modo claro u oscuro del iPad (iOS 13 o posterior) */
+@media (prefers-color-scheme: light) {
+  body.theme-auto {
+    --bg: #F2F1EC;
+    --panel: #FFFFFF;
+    --line: #DEDBD2;
+    --text: #2C2C2A;
+    --muted: #5F5E5A;
+  }
+  body.theme-auto .key.pressed { background: #E8E6DF; }
+  body.theme-auto .toast { background: #FBE9E2; }
 }
 
 .hidden { display: none !important; }

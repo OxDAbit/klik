@@ -3,7 +3,7 @@
 Name:     src-tauri/src/state.rs
 Purpose:  Estado compartido entre la ventana del Mac y el servidor del iPad:
           configuración, token de emparejamiento, puerto y avisos de cambios.
-Version:  v0.0.1
+Version:  v0.0.2
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -11,7 +11,7 @@ Created:  30/11/2026
 
 use crate::config::{self, Config};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
 use tauri::{AppHandle, Emitter};
 use tokio::sync::broadcast;
@@ -23,6 +23,9 @@ pub enum Notice {
     ConfigChanged,
     /// El token ha cambiado: los iPad emparejados deben desconectarse.
     TokenChanged,
+    /// Se ha conectado el dispositivo con este identificador; cualquier otro
+    /// debe desconectarse, porque solo se admite uno a la vez.
+    NewClient(u64),
 }
 
 /// Estado global de KLIK.
@@ -35,7 +38,10 @@ pub struct AppState {
     pub images_dir: PathBuf,
     config: RwLock<Config>,
     token: RwLock<String>,
-    clients: AtomicUsize,
+    /// Identificador del último dispositivo asignado.
+    next_client: AtomicU64,
+    /// Dispositivo conectado ahora mismo (0 si no hay ninguno).
+    active_client: AtomicU64,
     notices: broadcast::Sender<Notice>,
     config_path: PathBuf,
     token_path: PathBuf,
@@ -65,7 +71,8 @@ impl AppState {
             images_dir,
             config: RwLock::new(config::load(&config_path)),
             token: RwLock::new(config::load_or_create_token(&token_path)),
-            clients: AtomicUsize::new(0),
+            next_client: AtomicU64::new(0),
+            active_client: AtomicU64::new(0),
             notices,
             config_path,
             token_path,
@@ -198,25 +205,54 @@ impl AppState {
     }
 
     /**
-     * @brief  Número de iPad conectados ahora mismo.
+     * @brief  Número de iPad conectados ahora mismo (0 o 1).
      *
      * @return usize con el número de conexiones activas.
      */
     pub fn clients(&self) -> usize {
-        self.clients.load(Ordering::SeqCst)
+        usize::from(self.active_client.load(Ordering::SeqCst) != 0)
     }
 
     /**
-     * @brief  Suma o resta una conexión y avisa a la ventana del Mac.
+     * @brief  Registra un dispositivo nuevo y expulsa al anterior.
      *
-     * @param[in]  connected  true al conectarse un iPad y false al irse.
+     * Solo se admite un dispositivo a la vez: el último en conectarse se
+     * queda y el resto recibe el aviso para desconectarse.
+     *
+     * @return u64 con el identificador asignado al dispositivo.
      */
-    pub fn client_changed(&self, connected: bool) {
-        let n = if connected {
-            self.clients.fetch_add(1, Ordering::SeqCst) + 1
-        } else {
-            self.clients.fetch_sub(1, Ordering::SeqCst) - 1
-        };
-        let _ = self.app.emit("klik://clients", n);
+    pub fn claim_client(&self) -> u64 {
+        let id = self.next_client.fetch_add(1, Ordering::SeqCst) + 1;
+        self.active_client.store(id, Ordering::SeqCst);
+        let _ = self.notices.send(Notice::NewClient(id));
+        let _ = self.app.emit("klik://clients", self.clients());
+        id
+    }
+
+    /**
+     * @brief  Indica si un dispositivo sigue siendo el conectado.
+     *
+     * @param[in]  id  Identificador del dispositivo.
+     * @return bool true si es el dispositivo activo.
+     */
+    pub fn is_active(&self, id: u64) -> bool {
+        self.active_client.load(Ordering::SeqCst) == id
+    }
+
+    /**
+     * @brief  Da de baja un dispositivo al desconectarse.
+     *
+     * Si ya lo había sustituido otro, no cambia nada.
+     *
+     * @param[in]  id  Identificador del dispositivo que se va.
+     */
+    pub fn release_client(&self, id: u64) {
+        if self
+            .active_client
+            .compare_exchange(id, 0, Ordering::SeqCst, Ordering::SeqCst)
+            .is_ok()
+        {
+            let _ = self.app.emit("klik://clients", self.clients());
+        }
     }
 }

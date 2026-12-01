@@ -3,7 +3,7 @@
 Name:     ui/editor.js
 Purpose:  Lógica del editor de KLIK en el Mac: páginas, cuadrícula, botones
           y sus acciones, guardado automático y emparejamiento con QR.
-Version:  v0.0.1
+Version:  v0.0.2
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -32,7 +32,7 @@ const DEFAULT_ACTION = {
   run_shortcut: () => ({ type: 'run_shortcut', name: '' }),
 };
 
-const state = { config: null, pageId: null, slot: null, saveTimer: null, dragSlot: null };
+const state = { config: null, pageId: null, slot: null, saveTimer: null, justDragged: false };
 /** Caché de iconos de aplicaciones: nombre → data URL (o null si no existe). */
 const appIcons = new Map();
 /** Caché de imágenes propias: archivo → data URL. */
@@ -114,6 +114,7 @@ function render() {
   renderGridSize();
   renderGrid();
   renderInspector();
+  renderTheme();
 }
 
 /**
@@ -163,18 +164,85 @@ function renderGrid() {
     const key = el('div', button ? `key c-${button.color}` : 'key empty');
     if (button) {
       key.append(iconFor(button), el('div', 'label', button.label));
-      key.draggable = true;
-      key.ondragstart = () => { state.dragSlot = slot; };
+      key.onpointerdown = (e) => startDrag(e, slot, key);
     } else {
       key.textContent = '＋';
     }
+    key.dataset.slot = String(slot);
     if (slot === state.slot) key.classList.add('selected');
-    key.onclick = () => selectSlot(slot);
-    key.ondragover = (e) => { e.preventDefault(); key.classList.add('dragover'); };
-    key.ondragleave = () => key.classList.remove('dragover');
-    key.ondrop = (e) => { e.preventDefault(); moveButton(state.dragSlot, slot); };
+    key.onclick = () => {
+      // Un arrastre termina con un clic que no debe abrir la casilla.
+      if (state.justDragged) return;
+      selectSlot(slot);
+    };
     grid.append(key);
   }
+}
+
+/**
+ * @brief  Empieza a arrastrar un botón con el ratón.
+ *
+ * El arrastre arranca al mover el puntero unos píxeles, para no confundirlo
+ * con un clic. Mientras dura, una copia del botón sigue al puntero y la
+ * casilla de destino se resalta: en verde si está libre (se mueve) y en
+ * ámbar si está ocupada (se intercambian). Escape lo cancela.
+ *
+ * @param[in]  e     {PointerEvent} Evento de pulsación.
+ * @param[in]  from  {number} Casilla de origen.
+ * @param[in]  key   {HTMLElement} Elemento del botón pulsado.
+ */
+function startDrag(e, from, key) {
+  if (e.button !== 0) return;
+  const startX = e.clientX;
+  const startY = e.clientY;
+  const rect = key.getBoundingClientRect();
+  let ghost = null;
+  let target = null;
+
+  const setTarget = (next) => {
+    if (target === next) return;
+    if (target) target.classList.remove('drop-move', 'drop-swap');
+    target = next;
+    if (target) target.classList.add(target.classList.contains('empty') ? 'drop-move' : 'drop-swap');
+  };
+
+  const onMove = (ev) => {
+    if (!ghost) {
+      if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 5) return;
+      ghost = key.cloneNode(true);
+      ghost.classList.remove('selected');
+      ghost.classList.add('ghost');
+      ghost.style.width = `${rect.width}px`;
+      ghost.style.height = `${rect.height}px`;
+      document.body.append(ghost);
+      key.classList.add('dragging');
+    }
+    ghost.style.left = `${rect.left + ev.clientX - startX}px`;
+    ghost.style.top = `${rect.top + ev.clientY - startY}px`;
+    const over = document.elementFromPoint(ev.clientX, ev.clientY);
+    const cell = over && over.closest('#grid .key');
+    setTarget(cell && cell !== key ? cell : null);
+  };
+
+  const finish = (drop) => {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('keydown', onKey);
+    if (!ghost) return;
+    ghost.remove();
+    key.classList.remove('dragging');
+    const to = target ? Number(target.dataset.slot) : null;
+    setTarget(null);
+    state.justDragged = true;
+    setTimeout(() => { state.justDragged = false; }, 0);
+    if (drop && to !== null) moveButton(from, to);
+  };
+  const onUp = () => finish(true);
+  const onKey = (ev) => { if (ev.key === 'Escape') finish(false); };
+
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('keydown', onKey);
 }
 
 /**
@@ -231,6 +299,12 @@ function iconFor(button) {
     loadCached(images, icon.file, 'image_data', { file: icon.file }, img);
     return img;
   }
+  if (icon.kind === 'brand') {
+    const img = el('img', 'brand-logo');
+    img.alt = '';
+    img.src = 'oxdabit.png';
+    return img;
+  }
   const glyph = el('div', 'glyph');
   glyph.append(symbolSvg(icon.name));
   return glyph;
@@ -277,6 +351,7 @@ function toSquarePng(file) {
 function renderIconPicker(kindBox, body, button, changed) {
   const kinds = { symbol: 'Símbolo', image: 'Imagen' };
   if (button.action.type === 'app') kinds.app = 'App';
+  kinds.brand = '0xDA bit';
   const current = button.icon.kind;
 
   for (const [kind, text] of Object.entries(kinds)) {
@@ -285,6 +360,7 @@ function renderIconPicker(kindBox, body, button, changed) {
       if (kind === current) return;
       if (kind === 'symbol') button.icon = { kind: 'symbol', name: 'star' };
       if (kind === 'app') button.icon = { kind: 'app' };
+      if (kind === 'brand') button.icon = { kind: 'brand' };
       if (kind === 'image') { pickImage(button, changed); return; }
       changed();
       renderInspector();
@@ -326,6 +402,8 @@ function renderIconPicker(kindBox, body, button, changed) {
     change.onclick = () => pickImage(button, changed);
     row.append(change);
     body.append(row);
+  } else if (current === 'brand') {
+    body.append(el('p', 'hint', 'Se muestra el logo de 0xDA bit.'));
   } else if (current === 'app') {
     body.append(el('p', 'hint', 'Se muestra el icono real de la aplicación que abre este botón.'));
   }
@@ -383,17 +461,16 @@ function selectSlot(slot) {
 /**
  * @brief  Mueve un botón a otra casilla, intercambiándolos si está ocupada.
  *
- * @param[in]  from  {number|null} Casilla de origen.
+ * @param[in]  from  {number} Casilla de origen.
  * @param[in]  to    {number} Casilla de destino.
  */
 function moveButton(from, to) {
-  if (from === null || from === to) return renderGrid();
+  if (from === to) return;
   const a = buttonAt(from);
   const b = buttonAt(to);
   if (a) a.slot = to;
   if (b) b.slot = from;
   state.slot = to;
-  state.dragSlot = null;
   scheduleSave();
   render();
 }
@@ -650,8 +727,42 @@ async function refreshConnection() {
  */
 function setClients(n) {
   $('clients').className = n > 0 ? 'pill on' : 'pill';
-  $('clients').querySelector('span').textContent =
-    n === 0 ? 'Ningún iPad conectado' : n === 1 ? '1 iPad conectado' : `${n} iPad conectados`;
+  $('clients').querySelector('span').textContent = n > 0 ? 'iPad conectado' : 'Ningún iPad conectado';
+  // Con el iPad conectado no hace falta el QR: solo el botón para regenerar la conexión.
+  $('paired').classList.toggle('hidden', n === 0);
+  $('pairing').classList.toggle('hidden', n > 0);
+}
+
+/**
+ * @brief  Genera un token nuevo, desconecta el iPad y muestra el QR nuevo.
+ *
+ * @param[in]  question  {string} Pregunta de confirmación.
+ */
+async function regenerateConnection(question) {
+  if (!confirm(question)) return;
+  await invoke('regenerate_token');
+  await refreshConnection();
+  setClients(0);
+}
+
+/**
+ * @brief  Marca el modo de la botonera elegido y lo aplica a la vista previa.
+ */
+function renderTheme() {
+  const theme = state.config.theme || 'dark';
+  for (const b of $('theme').children) b.classList.toggle('active', b.dataset.theme === theme);
+  const light = theme === 'light' || (theme === 'auto' && matchMedia('(prefers-color-scheme: light)').matches);
+  $('grid').classList.toggle('pad-light', light);
+}
+
+/**
+ * @brief  Muestra u oculta el menú lateral y recuerda la elección.
+ *
+ * @param[in]  hidden  {boolean} true para ocultarlo.
+ */
+function setSideHidden(hidden) {
+  document.body.classList.toggle('side-hidden', hidden);
+  localStorage.setItem('klik.sideHidden', hidden ? '1' : '0');
 }
 
 /**
@@ -664,6 +775,19 @@ async function init() {
   await refreshConnection();
 
   listen('klik://clients', (event) => setClients(event.payload));
+
+  $('toggle-side').append(symbolSvg('panel-left'));
+  $('toggle-side').onclick = () => setSideHidden(!document.body.classList.contains('side-hidden'));
+  setSideHidden(localStorage.getItem('klik.sideHidden') === '1');
+
+  $('regenerate').append(symbolSvg('refresh-cw'));
+  $('regenerate').onclick = () => regenerateConnection(
+    'Se desconectará el iPad y se generará un código nuevo que tendrás que volver a escanear. ¿Continuar?');
+
+  for (const b of $('theme').children) {
+    b.onclick = () => { state.config.theme = b.dataset.theme; renderTheme(); scheduleSave(); };
+  }
+  matchMedia('(prefers-color-scheme: light)').addEventListener('change', renderTheme);
 
   $('add-page').onclick = () => {
     const page = { id: uid('p'), name: `Página ${state.config.pages.length + 1}`, buttons: [] };
@@ -680,11 +804,7 @@ async function init() {
     $('copy-url').textContent = 'Copiado';
     setTimeout(() => { $('copy-url').textContent = 'Copiar enlace'; }, 1500);
   };
-  $('renew').onclick = async () => {
-    if (!confirm('Los iPad emparejados tendrán que volver a escanear el código. ¿Renovarlo?')) return;
-    await invoke('regenerate_token');
-    await refreshConnection();
-  };
+  $('renew').onclick = () => regenerateConnection('El código actual dejará de valer. ¿Renovarlo?');
   document.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT') return;
     if (e.key === 'Escape') { state.slot = null; render(); }

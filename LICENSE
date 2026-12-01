@@ -24,7 +24,7 @@ SOFTWARE.
 Brand assets
 
 The MIT License above covers the source code only. The 0xDA bit name and
-logos (assets/oxdabit.png, ui/isotipo.svg), and the KLIK name, logo and
-icons (assets/icon*, src-tauri/icons/, pad/icon-*.png, ui/klik.png), are not
-licensed under it. All rights to them are reserved by 0xDA_bit. If you
+logos (assets/oxdabit.png, pad/oxdabit.png, ui/oxdabit.png, ui/isotipo.svg),
+and the KLIK name, logo and icons (assets/icon*, src-tauri/icons/,
+pad/icon-*.png, ui/klik.png), are not licensed under it. All rights to them are reserved by 0xDA_bit. If you
 distribute a modified version, replace them with your own name and artwork.

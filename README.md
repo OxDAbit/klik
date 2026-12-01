@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Versión 0.0.1" src="https://img.shields.io/badge/versi%C3%B3n-0.0.1-f3e5ab?style=flat-square&labelColor=1c3f6e">
+  <img alt="Versión 0.0.2" src="https://img.shields.io/badge/versi%C3%B3n-0.0.2-f3e5ab?style=flat-square&labelColor=1c3f6e">
   <img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-f3e5ab?style=flat-square&labelColor=1c3f6e">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-f3e5ab?style=flat-square&labelColor=1c3f6e&logo=tauri&logoColor=efebe4">
   <img alt="Rust" src="https://img.shields.io/badge/Rust-backend-f3e5ab?style=flat-square&labelColor=1c3f6e&logo=rust&logoColor=efebe4">
@@ -28,6 +28,8 @@ KLIK es una app para macOS que convierte cualquier iPad (o tablet con navegador)
 - **Páginas**: varias páginas de botones, con botones para saltar entre ellas.
 - **Editor en el Mac**: cuadrícula configurable (hasta 8×6), colores de marca, arrastrar y soltar, y botón para probar cada acción sin el iPad.
 - **Iconos al estilo macOS**: cada botón lleva un símbolo (129 iconos de [Lucide](https://lucide.dev) con buscador en castellano), el icono real de la app o una imagen propia.
+- **Modo día y noche**: la botonera puede ir en claro, en oscuro o seguir el modo del iPad.
+- **Un dispositivo a la vez**: al conectarse uno nuevo, el anterior se desconecta y puede recuperar la conexión con «Usar este iPad».
 - **Funciona en iPads antiguos**: la web del iPad está escrita en ES5 y va en Safari desde iOS 10.3.
 
 ## Cómo funciona
@@ -43,7 +45,7 @@ KLIK es una app para macOS que convierte cualquier iPad (o tablet con navegador)
 ```
 
 - El backend en Rust abre un servidor en el puerto `47800` (o el siguiente libre) y sirve la web del iPad, incrustada en el binario.
-- El iPad se empareja escaneando el QR del editor, que lleva un token aleatorio de 128 bits. Sin token no hay conexión, y «Renovar código» desconecta los iPad emparejados.
+- El iPad se empareja escaneando el QR del editor, que lleva un token aleatorio de 128 bits. Sin token no hay conexión. Con el iPad conectado, el QR se oculta y queda un botón para regenerar la conexión, que crea un token nuevo y desconecta el iPad.
 - El iPad solo envía qué botón se ha pulsado; la acción se busca siempre en la configuración del Mac, nunca se acepta desde la red.
 - La configuración se guarda en `~/Library/Application Support/com.oxdabit.klik/config.json`.
 
