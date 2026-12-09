@@ -122,7 +122,8 @@ cd src-tauri && cargo test
 
 ## Licencia
 
-El código se publica bajo la licencia [MIT](LICENSE). Los símbolos son de Lucide, bajo licencia ISC (ver [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). El logo de 0xDA bit y el icono de KLIK quedan fuera de ella: todos los derechos reservados.
+El código se publica bajo la licencia [MIT](LICENSE). Los símbolos son de Lucide, bajo licencia ISC (ver [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
+El logo de 0xDA bit y el icono de KLIK quedan fuera de ella: todos los derechos reservados.
 
 ---
 
