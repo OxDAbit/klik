@@ -2,9 +2,10 @@
 -------------------------------------------------------------------------------
 Name:     pad/pad.js
 Purpose:  Lógica de la botonera del iPad: se conecta al Mac por WebSocket,
-          pinta las páginas de botones y envía cada pulsación. Escrito en
+          pinta las páginas de botones, envía cada pulsación y cambia de
+          página al deslizar el dedo en horizontal. Escrito en
           ES5 para que funcione en Safari de iPads antiguos.
-Version:  v0.0.5
+Version:  v0.0.6
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -23,6 +24,12 @@ Created:  30/11/2026
   var pingTimer = null;
   var toastTimer = null;
   var lastTouch = 0;
+  var gesture = null;
+
+  // Umbrales del gesto: a partir de MOVE_PX el toque deja de ser una pulsación;
+  // con SWIPE_PX en horizontal (y más horizontal que vertical) cambia de página.
+  var MOVE_PX = 12;
+  var SWIPE_PX = 60;
   var token = null;
   var stopped = false;
   var bootId = null;
@@ -223,9 +230,134 @@ Created:  30/11/2026
    */
   function goTo(id) {
     if (!findPage(id)) { return; }
+    var from = pageIndex(pageId);
+    var to = pageIndex(id);
     pageId = id;
     try { localStorage.setItem(PAGE_KEY, id); } catch (e) { /* nada */ }
     render();
+    if (from !== to) { animateGrid(to > from ? 'in-right' : 'in-left'); }
+  }
+
+  /**
+   * @brief  Posición de una página en la lista de páginas.
+   *
+   * @param[in]  id  {string} Identificador de la página.
+   * @return {number} Índice de la página, o -1 si no existe.
+   */
+  function pageIndex(id) {
+    for (var i = 0; i < config.pages.length; i++) {
+      if (config.pages[i].id === id) { return i; }
+    }
+    return -1;
+  }
+
+  /**
+   * @brief  Pasa a la página siguiente o anterior al deslizar.
+   *
+   * En la primera o la última página, la cuadrícula hace un pequeño rebote
+   * para indicar que no hay más páginas en esa dirección.
+   *
+   * @param[in]  step  {number} 1 para la siguiente página, -1 para la anterior.
+   */
+  function swipe(step) {
+    var next = config.pages[pageIndex(pageId) + step];
+    if (next) {
+      goTo(next.id);
+    } else {
+      animateGrid(step > 0 ? 'bump-left' : 'bump-right');
+    }
+  }
+
+  /**
+   * @brief  Lanza una animación corta sobre la cuadrícula.
+   *
+   * @param[in]  name  {string} Clase de la animación: in-right, in-left, bump-left o bump-right.
+   */
+  function animateGrid(name) {
+    var grid = $('grid');
+    grid.className = 'grid';
+    // Fuerza el reflujo para poder repetir la misma animación seguida.
+    void grid.offsetWidth;
+    grid.className = 'grid ' + name;
+  }
+
+  /**
+   * @brief  Busca el botón (o su casilla) bajo un elemento tocado.
+   *
+   * @param[in]  node  {Node} Elemento donde empezó el toque.
+   * @return {HTMLElement|null} Botón de la cuadrícula con acción, o null.
+   */
+  function keyFrom(node) {
+    while (node && node !== document) {
+      if (node.className && typeof node.className === 'string' && node.className.indexOf('key') === 0) {
+        return node.getAttribute('data-id') ? node : null;
+      }
+      node = node.parentNode;
+    }
+    return null;
+  }
+
+  /**
+   * @brief  Indica si un elemento está dentro de un aviso o mensaje flotante.
+   *
+   * @param[in]  node  {Node} Elemento tocado.
+   * @return {boolean} true si el gesto no debe tratarse como de la botonera.
+   */
+  function inOverlay(node) {
+    while (node && node !== document) {
+      if (node.id === 'notice' || node.id === 'toast') { return true; }
+      node = node.parentNode;
+    }
+    return false;
+  }
+
+  /**
+   * @brief  Empieza un gesto: marca el botón tocado, si lo hay.
+   *
+   * @param[in]  x       {number} Posición horizontal.
+   * @param[in]  y       {number} Posición vertical.
+   * @param[in]  target  {Node} Elemento tocado.
+   */
+  function gestureStart(x, y, target) {
+    var key = keyFrom(target);
+    gesture = { x: x, y: y, key: key, moved: false };
+    if (key) { key.classList.add('pressed'); }
+  }
+
+  /**
+   * @brief  Sigue el gesto: si el dedo se desplaza, deja de ser una pulsación.
+   *
+   * @param[in]  x  {number} Posición horizontal.
+   * @param[in]  y  {number} Posición vertical.
+   */
+  function gestureMove(x, y) {
+    if (!gesture || gesture.moved) { return; }
+    if (Math.abs(x - gesture.x) > MOVE_PX || Math.abs(y - gesture.y) > MOVE_PX) {
+      gesture.moved = true;
+      if (gesture.key) { gesture.key.classList.remove('pressed'); }
+    }
+  }
+
+  /**
+   * @brief  Termina el gesto: pulsa el botón si fue un toque o cambia de página si fue un deslizamiento.
+   *
+   * @param[in]  x  {number} Posición horizontal final.
+   * @param[in]  y  {number} Posición vertical final.
+   */
+  function gestureEnd(x, y) {
+    if (!gesture) { return; }
+    var g = gesture;
+    gesture = null;
+    if (g.key) { g.key.classList.remove('pressed'); }
+    var dx = x - g.x;
+    var dy = y - g.y;
+    if (!g.moved) {
+      if (g.key && g.key._klikButton) { press(g.key, g.key._klikButton); }
+      return;
+    }
+    if (Math.abs(dx) >= SWIPE_PX && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      swipe(dx < 0 ? 1 : -1);
+    }
   }
 
   /**
@@ -274,18 +406,8 @@ Created:  30/11/2026
     el.appendChild(icon);
     el.appendChild(label);
 
-    el.addEventListener('touchstart', function (e) {
-      e.preventDefault();
-      lastTouch = Date.now();
-      press(el, button);
-    }, false);
-    el.addEventListener('touchend', function () { el.classList.remove('pressed'); }, false);
-    el.addEventListener('touchcancel', function () { el.classList.remove('pressed'); }, false);
-    el.addEventListener('mousedown', function () {
-      if (Date.now() - lastTouch > 800) { press(el, button); }
-    }, false);
-    el.addEventListener('mouseup', function () { el.classList.remove('pressed'); }, false);
-    el.addEventListener('mouseleave', function () { el.classList.remove('pressed'); }, false);
+    // Los toques y deslizamientos se gestionan en el documento (gestureStart…).
+    el._klikButton = button;
     return el;
   }
 
@@ -371,6 +493,7 @@ Created:  30/11/2026
    */
   function press(el, button) {
     el.classList.add('pressed');
+    setTimeout(function () { el.classList.remove('pressed'); }, 140);
     if (button.action && button.action.type === 'page') {
       goTo(button.action.page_id);
       return;
@@ -398,8 +521,40 @@ Created:  30/11/2026
     }
   }
 
-  // Evita el rebote y el zoom de Safari al arrastrar por la pantalla.
-  document.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
+  // Gestos táctiles: un toque pulsa el botón al levantar el dedo; deslizar en
+  // horizontal cambia de página. Los avisos conservan sus clics normales.
+  document.addEventListener('touchstart', function (e) {
+    if (inOverlay(e.target)) { return; }
+    e.preventDefault();
+    lastTouch = Date.now();
+    var t = e.changedTouches[0];
+    gestureStart(t.clientX, t.clientY, e.target);
+  }, { passive: false });
+  document.addEventListener('touchmove', function (e) {
+    // Evita el rebote y el zoom de Safari al arrastrar por la pantalla.
+    e.preventDefault();
+    var t = e.changedTouches[0];
+    gestureMove(t.clientX, t.clientY);
+  }, { passive: false });
+  document.addEventListener('touchend', function (e) {
+    var t = e.changedTouches[0];
+    gestureEnd(t.clientX, t.clientY);
+  }, false);
+  document.addEventListener('touchcancel', function () {
+    if (gesture && gesture.key) { gesture.key.classList.remove('pressed'); }
+    gesture = null;
+  }, false);
+
+  // Ratón (Mac o pruebas en el navegador): mismo comportamiento que el dedo.
+  document.addEventListener('mousedown', function (e) {
+    if (Date.now() - lastTouch < 800 || inOverlay(e.target) || e.button !== 0) { return; }
+    gestureStart(e.clientX, e.clientY, e.target);
+  }, false);
+  document.addEventListener('mousemove', function (e) { gestureMove(e.clientX, e.clientY); }, false);
+  document.addEventListener('mouseup', function (e) {
+    if (Date.now() - lastTouch < 800) { return; }
+    gestureEnd(e.clientX, e.clientY);
+  }, false);
   document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, false);
 
   token = readToken();

@@ -4,7 +4,7 @@ Name:     pad/pad.css
 Purpose:  Estilos de la botonera del iPad con la identidad de 0xDA bit:
           fondo grafito, anillos HUD y acentos teal, coral y amber.
           Compatible con Safari de iOS 10.3 en adelante.
-Version:  v0.0.2
+Version:  v0.0.6
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -244,6 +244,24 @@ body.theme-light .hud { border-color: rgba(29, 158, 117, 0.12); }
   }
   body.theme-auto .key.pressed { background: #E8E6DF; }
   body.theme-auto .toast { background: #FBE9E2; }
+}
+
+/* Cambio de página al deslizar: la nueva entra desde el lado del gesto */
+@-webkit-keyframes klik-in-right { from { -webkit-transform: translateX(48px); opacity: 0; } to { -webkit-transform: none; opacity: 1; } }
+@keyframes klik-in-right { from { transform: translateX(48px); opacity: 0; } to { transform: none; opacity: 1; } }
+@-webkit-keyframes klik-in-left { from { -webkit-transform: translateX(-48px); opacity: 0; } to { -webkit-transform: none; opacity: 1; } }
+@keyframes klik-in-left { from { transform: translateX(-48px); opacity: 0; } to { transform: none; opacity: 1; } }
+/* Rebote en la primera o la última página: no hay más en esa dirección */
+@-webkit-keyframes klik-bump-left { 0%, 100% { -webkit-transform: none; } 40% { -webkit-transform: translateX(-14px); } }
+@keyframes klik-bump-left { 0%, 100% { transform: none; } 40% { transform: translateX(-14px); } }
+@-webkit-keyframes klik-bump-right { 0%, 100% { -webkit-transform: none; } 40% { -webkit-transform: translateX(14px); } }
+@keyframes klik-bump-right { 0%, 100% { transform: none; } 40% { transform: translateX(14px); } }
+.grid.in-right { -webkit-animation: klik-in-right 0.22s ease-out; animation: klik-in-right 0.22s ease-out; }
+.grid.in-left { -webkit-animation: klik-in-left 0.22s ease-out; animation: klik-in-left 0.22s ease-out; }
+.grid.bump-left { -webkit-animation: klik-bump-left 0.25s ease-out; animation: klik-bump-left 0.25s ease-out; }
+.grid.bump-right { -webkit-animation: klik-bump-right 0.25s ease-out; animation: klik-bump-right 0.25s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .grid.in-right, .grid.in-left, .grid.bump-left, .grid.bump-right { -webkit-animation: none; animation: none; }
 }
 
 .hidden { display: none !important; }

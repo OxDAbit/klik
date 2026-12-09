@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Versión 0.0.5" src="https://img.shields.io/badge/versi%C3%B3n-0.0.5-f3e5ab?style=flat-square&labelColor=1c3f6e">
+  <img alt="Versión 0.0.6" src="https://img.shields.io/badge/versi%C3%B3n-0.0.6-f3e5ab?style=flat-square&labelColor=1c3f6e">
   <img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-f3e5ab?style=flat-square&labelColor=1c3f6e">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-f3e5ab?style=flat-square&labelColor=1c3f6e&logo=tauri&logoColor=efebe4">
   <img alt="Rust" src="https://img.shields.io/badge/Rust-backend-f3e5ab?style=flat-square&labelColor=1c3f6e&logo=rust&logoColor=efebe4">
@@ -31,7 +31,7 @@ Básicamente el Mac se encarga de levantar una web por la red local, el iPad la 
 - **Abrir apps y webs**: por nombre de aplicación o por URL. Si el botón no lleva emoji, el iPad muestra el icono real de la app.
 - **Texto y comandos**: escribe un texto o ejecuta un comando de shell.
 - **HomeKit y Atajos**: lanza cualquier atajo de la app Atajos. Para controlar un accesorio de HomeKit, crea un atajo con «Controlar Casa» y asígnalo a un botón.
-- **Páginas**: varias páginas de botones, con botones para saltar entre ellas.
+- **Páginas**: varias páginas de botones. En el iPad se pasa de una a otra deslizando el dedo en horizontal, o con botones que saltan a una página concreta.
 - **Editor en el Mac**: cuadrícula configurable (hasta 8×6), colores de marca, arrastrar y soltar, y botón para probar cada acción sin el iPad.
 - **Iconos al estilo macOS**: cada botón lleva un símbolo (129 iconos de [Lucide](https://lucide.dev) con buscador en castellano), el icono real de la app o una imagen propia.
 - **Modo día y noche**: la botonera puede ir en claro, en oscuro o seguir el modo del iPad.
