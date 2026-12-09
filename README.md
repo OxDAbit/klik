@@ -119,32 +119,6 @@ Puedes guardar tu propia botonera en un **perfil personal**, en cualquier carpet
 
 La ruta del perfil se recuerda en `~/Library/Application Support/com.oxdabit.klik/settings.json`. El token de emparejamiento y la caché de iconos se quedan siempre en esa carpeta local, nunca en el perfil.
 
-## Estructura
-
-```
-klik/
-├── src-tauri/        Backend en Rust (Tauri 2)
-│   └── src/
-│       ├── main.rs       Arranque de la app y la ventana
-│       ├── server.rs     Servidor HTTP + WebSocket para el iPad
-│       ├── actions.rs    Teclas, multimedia, apps, URLs y comandos
-│       ├── config.rs     Modelo de páginas y botones, y guardado
-│       ├── state.rs      Estado compartido, perfiles y token de emparejamiento
-│       ├── tray.rs       Icono y menú de la barra de menús
-│       ├── appicons.rs   Iconos reales de las apps del Mac
-│       └── commands.rs   Comandos que usa el editor
-├── ui/               Editor del Mac (HTML, CSS y JS)
-├── pad/              Web del iPad (ES5, PWA)
-├── scripts/          Generadores de los símbolos (Lucide) y del diagrama del README
-└── assets/           Logos
-```
-
-## Pruebas
-
-```bash
-cd src-tauri && cargo test
-```
-
 ## Licencia
 
 El código se publica bajo la licencia [MIT](LICENSE). Los símbolos son de Lucide, bajo licencia ISC (ver [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
