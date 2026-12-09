@@ -80,6 +80,13 @@ npm run build
 
 KLIK trae de serie un **perfil público**: una botonera de 5 × 4 con multimedia, copiar y pegar, volumen, Claude, VS Code y una página Apps con Terminal, Safari, Finder y Música.
 
+<table>
+  <tr>
+    <td align="center"><img src="assets/screenshots/botonera-home.png" alt="Página Home del perfil público: multimedia, copiar, pegar, volumen, VS Code, Claude y acceso a Apps" width="420"><br><sub>Home</sub></td>
+    <td align="center"><img src="assets/screenshots/botonera-apps.png" alt="Página Apps del perfil público: Terminal, Safari, Finder, Música y Volver" width="420"><br><sub>Apps</sub></td>
+  </tr>
+</table>
+
 Puedes guardar tu propia botonera en un **perfil personal**, en cualquier carpeta (por ejemplo, dentro de un repositorio privado):
 
 1. En el menú de la «K» de la barra de menús, elige **Perfil → Elegir carpeta del perfil…**.
