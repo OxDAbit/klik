@@ -16,7 +16,7 @@ use crate::appicons;
 use crate::state::{Notice, Shared};
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path, Query, State};
-use axum::http::{StatusCode, header};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::Router;
@@ -191,24 +191,52 @@ async fn manifest(Query(query): Query<WsQuery>, State(state): State<Shared>) -> 
  *
  * @param[in]  query  Token y nombre de la aplicación.
  * @param[in]  state  Estado compartido de KLIK.
- * @return Response con el PNG, un 401 sin token válido o un 404.
+ * El iPad guarda el icono y, en cada visita, solo pregunta si ha cambiado
+ * (ETag): si no, recibe un 304 vacío en lugar de volver a descargarlo.
+ *
+ * @param[in]  query    Token y nombre de la aplicación.
+ * @param[in]  headers  Cabeceras de la petición (If-None-Match).
+ * @param[in]  state    Estado compartido de KLIK.
+ * @return Response con el PNG, un 304 si no ha cambiado, un 401 sin token válido o un 404.
  */
-async fn app_icon(Query(query): Query<IconQuery>, State(state): State<Shared>) -> Response {
+async fn app_icon(
+    Query(query): Query<IconQuery>,
+    headers: HeaderMap,
+    State(state): State<Shared>,
+) -> Response {
     if !state.token_matches(&query.t) {
         return (StatusCode::UNAUTHORIZED, "Token incorrecto").into_response();
     }
-    match appicons::png(&state.app, &state.icons_dir, &query.name).await {
-        Some(png) => (
-            [
-                (header::CONTENT_TYPE, "image/png"),
-                // Sin caché larga: si el icono cambia, el iPad lo ve al recargar.
-                (header::CACHE_CONTROL, "no-cache"),
-            ],
-            png,
-        )
-            .into_response(),
-        None => (StatusCode::NOT_FOUND, "No encontrado").into_response(),
+    let Some(png) = appicons::png(&state.app, &state.icons_dir, &query.name).await else {
+        return (StatusCode::NOT_FOUND, "No encontrado").into_response();
+    };
+    let etag = etag_of(&png);
+    let cache = [
+        (header::ETAG, etag.clone()),
+        // Se guarda en el iPad, pero se revalida para ver los cambios de icono.
+        (header::CACHE_CONTROL, "no-cache".to_string()),
+    ];
+    let unchanged = headers
+        .get(header::IF_NONE_MATCH)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.split(',').any(|tag| tag.trim() == etag));
+    if unchanged {
+        return (StatusCode::NOT_MODIFIED, cache).into_response();
     }
+    (cache, [(header::CONTENT_TYPE, "image/png")], png).into_response()
+}
+
+/**
+ * @brief  Calcula la huella (ETag) de un contenido.
+ *
+ * @param[in]  bytes  Contenido del que se calcula la huella.
+ * @return String con la huella entre comillas, como exige la cabecera ETag.
+ */
+fn etag_of(bytes: &[u8]) -> String {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    bytes.hash(&mut hasher);
+    format!("\"{:016x}\"", hasher.finish())
 }
 
 /**

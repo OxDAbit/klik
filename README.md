@@ -76,6 +76,19 @@ npm run build
 3. En Safari, pulsa Compartir → «Añadir a pantalla de inicio» para usarla a pantalla completa.
 4. La primera vez que uses un atajo, macOS pedirá permiso de **Accesibilidad** para KLIK (Ajustes del Sistema → Privacidad y seguridad → Accesibilidad).
 
+## Perfiles
+
+KLIK trae de serie un **perfil público**: una botonera de 5 × 4 con multimedia, copiar y pegar, volumen, Claude, VS Code y una página Apps con Terminal, Safari, Finder y Música.
+
+Puedes guardar tu propia botonera en un **perfil personal**, en cualquier carpeta (por ejemplo, dentro de un repositorio privado):
+
+1. En el menú de la «K» de la barra de menús, elige **Perfil → Elegir carpeta del perfil…**.
+2. Si la carpeta está vacía, KLIK guarda en ella tu configuración actual (`config.json` e `images/`).
+3. Desde entonces, lo que cambies en el editor se guarda en esa carpeta, lista para versionarla con git.
+4. **Perfil → Usar perfil público** vuelve a la botonera de serie sin borrar nada.
+
+La ruta del perfil se recuerda en `~/Library/Application Support/com.oxdabit.klik/settings.json`. El token de emparejamiento y la caché de iconos se quedan siempre en esa carpeta local, nunca en el perfil.
+
 ## Estructura
 
 ```

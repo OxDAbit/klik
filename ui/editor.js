@@ -973,6 +973,15 @@ async function init() {
   listen('klik://clients', (event) => setClients(event.payload));
   // «Conectar iPad…» del menú de la barra de menús abre directamente la ventana de conexión.
   listen('klik://open-connect', () => { setBoardOpen(false); setConnectOpen(true); });
+  // Al cambiar de perfil desde la barra de menús, se cargan sus páginas.
+  listen('klik://config-reloaded', async () => {
+    state.config = await invoke('get_config');
+    state.pageId = state.config.pages[0].id;
+    state.slot = null;
+    state.pageEdit = false;
+    state.pendingImage = null;
+    render();
+  });
 
   $('toggle-side').append(symbolSvg('panel-left'));
   $('toggle-side').onclick = () => setSideHidden(!document.body.classList.contains('side-hidden'));

@@ -2,7 +2,10 @@
 -------------------------------------------------------------------------------
 Name:     src-tauri/src/state.rs
 Purpose:  Estado compartido entre la ventana del Mac y el servidor del iPad:
-          configuración, token de emparejamiento, puerto y avisos de cambios.
+          configuración, perfil activo, token de emparejamiento, puerto y
+          avisos de cambios. El perfil público vive en la carpeta de KLIK;
+          un perfil personal, en una carpeta elegida por el usuario (por
+          ejemplo, dentro de un repositorio privado).
 Version:  v0.0.5
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
@@ -10,7 +13,8 @@ Created:  30/11/2026
 */
 
 use crate::config::{self, Config};
-use std::path::PathBuf;
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
 use tauri::{AppHandle, Emitter};
@@ -37,8 +41,10 @@ pub struct AppState {
     pub boot_id: String,
     /// Carpeta de caché de los iconos de aplicaciones.
     pub icons_dir: PathBuf,
-    /// Carpeta de las imágenes propias de los botones.
-    pub images_dir: PathBuf,
+    /// Perfil activo: carpeta de config.json e images/.
+    profile: RwLock<Profile>,
+    /// Carpeta de datos de KLIK (perfil público, token, cachés y ajustes).
+    base_dir: PathBuf,
     config: RwLock<Config>,
     token: RwLock<String>,
     /// Identificador del último dispositivo asignado.
@@ -46,8 +52,56 @@ pub struct AppState {
     /// Dispositivo conectado ahora mismo (0 si no hay ninguno).
     active_client: AtomicU64,
     notices: broadcast::Sender<Notice>,
-    config_path: PathBuf,
     token_path: PathBuf,
+}
+
+/// Perfil en uso: de dónde se leen y dónde se guardan páginas e imágenes.
+#[derive(Debug, Clone)]
+struct Profile {
+    /// Carpeta del perfil personal, o None para el perfil público.
+    dir: Option<PathBuf>,
+    config_path: PathBuf,
+    images_dir: PathBuf,
+}
+
+/// Ajustes locales de KLIK, guardados en settings.json de su carpeta.
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct Settings {
+    /// Carpeta del perfil personal elegido, si lo hay.
+    #[serde(default)]
+    profile_dir: Option<PathBuf>,
+}
+
+/// Estado del perfil para mostrarlo en el menú de la barra de menús.
+pub struct ProfileInfo {
+    /// Texto para el menú: «Perfil público», «Perfil: <carpeta>» o el aviso
+    /// de que no se encuentra la carpeta elegida.
+    pub label: String,
+}
+
+/**
+ * @brief  Calcula las rutas de un perfil.
+ *
+ * @param[in]  base  Carpeta de datos de KLIK (perfil público).
+ * @param[in]  dir   Carpeta del perfil personal, o None.
+ * @return Profile con las rutas de config.json e images/.
+ */
+fn profile_at(base: &Path, dir: Option<PathBuf>) -> Profile {
+    let root = dir.clone().unwrap_or_else(|| base.to_path_buf());
+    Profile { config_path: root.join("config.json"), images_dir: root.join("images"), dir }
+}
+
+/**
+ * @brief  Lee y valida el config.json de un perfil personal.
+ *
+ * @param[in]  path  Ruta del config.json.
+ * @return Result con la configuración, o el motivo por el que no vale.
+ */
+fn load_strict(path: &Path) -> Result<Config, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("No se pudo leer {}: {e}", path.display()))?;
+    let config: Config = serde_json::from_str(&text).map_err(|e| format!("config.json no es válido: {e}"))?;
+    config.validate()?;
+    Ok(config)
 }
 
 pub type Shared = Arc<AppState>;
@@ -62,25 +116,131 @@ impl AppState {
      * @return Shared con el estado listo para compartir.
      */
     pub fn new(app: AppHandle, dir: PathBuf, port: u16) -> Shared {
-        let config_path = dir.join("config.json");
         let token_path = dir.join("token");
         let icons_dir = dir.join("icons");
-        let images_dir = dir.join("images");
         let (notices, _) = broadcast::channel(16);
+
+        // Perfil personal guardado en los ajustes; si no se puede usar, el público.
+        let settings: Settings = std::fs::read_to_string(dir.join("settings.json"))
+            .ok()
+            .and_then(|t| serde_json::from_str(&t).ok())
+            .unwrap_or_default();
+        let chosen = settings.profile_dir.filter(|d| d.is_dir());
+        let (profile, config) = match chosen.clone().map(|d| (profile_at(&dir, Some(d.clone())), d)) {
+            Some((p, _)) => match load_strict(&p.config_path) {
+                Ok(c) => (p, c),
+                Err(e) => {
+                    eprintln!("[klik] no se pudo cargar el perfil personal: {e}");
+                    let p = profile_at(&dir, None);
+                    let c = config::load(&p.config_path);
+                    (p, c)
+                }
+            },
+            None => {
+                let p = profile_at(&dir, None);
+                let c = config::load(&p.config_path);
+                (p, c)
+            }
+        };
+
         Arc::new(AppState {
             app,
             port,
             boot_id: config::new_token(),
             icons_dir,
-            images_dir,
-            config: RwLock::new(config::load(&config_path)),
+            profile: RwLock::new(profile),
+            base_dir: dir,
+            config: RwLock::new(config),
             token: RwLock::new(config::load_or_create_token(&token_path)),
             next_client: AtomicU64::new(0),
             active_client: AtomicU64::new(0),
             notices,
-            config_path,
             token_path,
         })
+    }
+
+    /**
+     * @brief  Carpeta de las imágenes propias del perfil activo.
+     *
+     * @return PathBuf con la carpeta images/ del perfil.
+     */
+    fn images_dir(&self) -> PathBuf {
+        self.profile.read().unwrap().images_dir.clone()
+    }
+
+    /**
+     * @brief  Describe el perfil activo para el menú de la barra de menús.
+     *
+     * @return ProfileInfo con el texto para el menú.
+     */
+    pub fn profile_info(&self) -> ProfileInfo {
+        let saved = self.saved_settings().profile_dir;
+        let active = self.profile.read().unwrap().dir.clone();
+        match active {
+            Some(dir) => ProfileInfo {
+                label: format!(
+                    "Perfil: {}",
+                    dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+                ),
+            },
+            None => ProfileInfo {
+                label: if saved.is_some() { "Perfil público (no se encuentra el tuyo)".into() } else { "Perfil público".into() },
+            },
+        }
+    }
+
+    /**
+     * @brief  Lee los ajustes locales de KLIK.
+     *
+     * @return Settings guardados, o los de por defecto.
+     */
+    fn saved_settings(&self) -> Settings {
+        std::fs::read_to_string(self.base_dir.join("settings.json"))
+            .ok()
+            .and_then(|t| serde_json::from_str(&t).ok())
+            .unwrap_or_default()
+    }
+
+    /**
+     * @brief  Cambia de perfil y lo difunde al editor y al iPad.
+     *
+     * Con una carpeta: si aún no tiene config.json, se crea con la
+     * configuración actual y sus imágenes, para empezar desde lo que ya hay.
+     * Con None, vuelve al perfil público sin borrar nada.
+     *
+     * @param[in]  dir  Carpeta del perfil personal, o None para el público.
+     * @return Result vacío, o el motivo por el que no se pudo cambiar.
+     */
+    pub fn set_profile(&self, dir: Option<PathBuf>) -> Result<(), String> {
+        let next = profile_at(&self.base_dir, dir.clone());
+        let config = match &dir {
+            Some(d) => {
+                if !d.is_dir() {
+                    return Err(format!("No existe la carpeta {}", d.display()));
+                }
+                if !next.config_path.exists() {
+                    let current = self.config();
+                    config::save(&next.config_path, &current)?;
+                    let from = self.images_dir();
+                    std::fs::create_dir_all(&next.images_dir).map_err(|e| e.to_string())?;
+                    for file in current.image_files() {
+                        let _ = std::fs::copy(from.join(&file), next.images_dir.join(&file));
+                    }
+                }
+                load_strict(&next.config_path)?
+            }
+            None => config::load(&next.config_path),
+        };
+
+        let settings = Settings { profile_dir: dir };
+        let text = serde_json::to_string_pretty(&settings).map_err(|e| e.to_string())?;
+        std::fs::write(self.base_dir.join("settings.json"), text).map_err(|e| e.to_string())?;
+
+        *self.profile.write().unwrap() = next;
+        *self.config.write().unwrap() = config;
+        let _ = self.notices.send(Notice::ConfigChanged);
+        let _ = self.app.emit("klik://config-reloaded", ());
+        Ok(())
     }
 
     /**
@@ -100,7 +260,8 @@ impl AppState {
      */
     pub fn set_config(&self, new_config: Config) -> Result<(), String> {
         new_config.validate()?;
-        config::save(&self.config_path, &new_config)?;
+        let path = self.profile.read().unwrap().config_path.clone();
+        config::save(&path, &new_config)?;
         let in_use = new_config.image_files();
         *self.config.write().unwrap() = new_config;
         let _ = self.notices.send(Notice::ConfigChanged);
@@ -122,9 +283,10 @@ impl AppState {
         if png.len() > 2 * 1024 * 1024 {
             return Err("La imagen es demasiado grande (máximo 2 MB)".into());
         }
-        std::fs::create_dir_all(&self.images_dir).map_err(|e| e.to_string())?;
+        let images_dir = self.images_dir();
+        std::fs::create_dir_all(&images_dir).map_err(|e| e.to_string())?;
         let file = format!("{}.png", config::new_token());
-        std::fs::write(self.images_dir.join(&file), png).map_err(|e| e.to_string())?;
+        std::fs::write(images_dir.join(&file), png).map_err(|e| e.to_string())?;
         Ok(file)
     }
 
@@ -138,7 +300,7 @@ impl AppState {
         if !config::is_image_name(file) {
             return None;
         }
-        std::fs::read(self.images_dir.join(file)).ok()
+        std::fs::read(self.images_dir().join(file)).ok()
     }
 
     /**
@@ -150,7 +312,7 @@ impl AppState {
      * @param[in]  in_use  Nombres de las imágenes que siguen en uso.
      */
     fn remove_unused_images(&self, in_use: &[String]) {
-        let Ok(entries) = std::fs::read_dir(&self.images_dir) else { return };
+        let Ok(entries) = std::fs::read_dir(self.images_dir()) else { return };
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
             let recent = entry

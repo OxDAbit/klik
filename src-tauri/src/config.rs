@@ -3,7 +3,7 @@
 Name:     src-tauri/src/config.rs
 Purpose:  Modelo de datos de KLIK (páginas, botones y acciones) y su
           persistencia en disco como JSON dentro de la carpeta de la app.
-Version:  v0.0.4
+Version:  v0.0.5
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -197,7 +197,7 @@ fn default_theme() -> String {
  * @param[in]  id      Identificador único del botón.
  * @param[in]  slot    Posición en la cuadrícula.
  * @param[in]  label   Texto del botón.
- * @param[in]  symbol  Símbolo de Lucide, "" para el icono real de la app o "brand" para el logo de 0xDA bit.
+ * @param[in]  symbol  Símbolo de Lucide, o "" para usar el icono real de la app.
  * @param[in]  color   Color de la paleta de marca.
  * @param[in]  action  Acción que ejecuta.
  * @return Button ya construido.
@@ -207,11 +207,7 @@ fn button(id: &str, slot: u32, label: &str, symbol: &str, color: &str, action: A
         id: id.into(),
         slot,
         label: label.into(),
-        icon: match symbol {
-            "" => Icon::App,
-            "brand" => Icon::Brand,
-            name => Icon::Symbol { name: name.into() },
-        },
+        icon: if symbol.is_empty() { Icon::App } else { Icon::Symbol { name: symbol.into() } },
         color: color.into(),
         action,
     }
@@ -219,53 +215,52 @@ fn button(id: &str, slot: u32, label: &str, symbol: &str, color: &str, action: A
 
 impl Default for Config {
     /**
-     * @brief  Configuración inicial con dos páginas de ejemplo.
+     * @brief  Configuración del perfil público, la que trae KLIK de serie.
      *
-     * @return Config con botones de atajos, multimedia y apps.
+     * Cuadrícula de 5 × 4 con dos páginas: Home (multimedia, copiar y pegar,
+     * volumen, Claude, VS Code y acceso a Apps) y Apps (Terminal, Safari,
+     * Finder, Música y Volver). Los perfiles personales se cargan aparte,
+     * desde una carpeta elegida en el menú de la barra de menús.
+     *
+     * @return Config del perfil público.
      */
     fn default() -> Self {
         let media = |c: &str| Action::Media { command: c.into() };
         let keys = |k: &str| Action::Shortcut { keys: k.into() };
         let app = |n: &str| Action::App { name: n.into() };
         let page = |p: &str| Action::Page { page_id: p.into() };
-        let system = |c: &str| Action::System { command: c.into() };
         Config {
             version: 1,
             theme: default_theme(),
             columns: 5,
-            rows: 3,
+            rows: 4,
             pages: vec![
                 Page {
                     id: "inicio".into(),
-                    name: "Inicio".into(),
+                    name: "Home".into(),
                     buttons: vec![
                         button("b-prev", 0, "Anterior", "skip-back", "graphite", media("previous")),
                         button("b-play", 1, "Play / Pausa", "play", "teal", media("play_pause")),
                         button("b-next", 2, "Siguiente", "skip-forward", "graphite", media("next")),
-                        button("b-voldown", 3, "Bajar vol.", "volume-1", "mint", media("volume_down")),
-                        button("b-volup", 4, "Subir vol.", "volume-2", "mint", media("volume_up")),
-                        button("b-copy", 5, "Copiar", "copy", "teal", keys("cmd+c")),
-                        button("b-paste", 6, "Pegar", "clipboard-paste", "teal", keys("cmd+v")),
-                        button("b-shot", 7, "Captura", "scan-line", "coral", system("screenshot_area")),
-                        button("b-mute", 8, "Silencio", "volume-x", "mint", media("mute")),
-                        button("b-spot", 9, "Spotlight", "search", "amber", system("spotlight")),
-                        button("b-web", 10, "oxdabit.com", "brand", "amber", Action::Url { url: "https://oxdabit.com".into() }),
-                        button("b-claude", 11, "Claude", "", "coral", app("Claude")),
-                        button("b-github", 12, "GitHub Desktop", "", "graphite", app("GitHub Desktop")),
-                        button("b-vscode", 13, "VS Code", "", "teal", app("Visual Studio Code")),
-                        button("b-apps", 14, "Apps", "layout-grid", "coral", page("apps")),
+                        button("b-copy", 3, "Copiar", "copy", "teal", keys("cmd+c")),
+                        button("b-paste", 4, "Pegar", "clipboard-paste", "teal", keys("cmd+v")),
+                        button("b-volup", 5, "Subir vol.", "volume-2", "mint", media("volume_up")),
+                        button("b-mute", 6, "Silencio", "volume-x", "mint", media("mute")),
+                        button("b-voldown", 7, "Bajar vol.", "volume-1", "mint", media("volume_down")),
+                        button("b-claude", 16, "Claude", "", "coral", app("Claude")),
+                        button("b-vscode", 17, "VS Code", "", "teal", app("Visual Studio Code")),
+                        button("b-apps", 19, "Apps", "folder", "coral", page("apps")),
                     ],
                 },
                 Page {
                     id: "apps".into(),
                     name: "Apps".into(),
                     buttons: vec![
-                        button("b-safari", 0, "Safari", "", "teal", app("Safari")),
-                        button("b-music", 1, "Música", "", "coral", app("Music")),
-                        button("b-term", 2, "Terminal", "", "graphite", app("Terminal")),
-                        button("b-finder", 3, "Finder", "", "mint", app("Finder")),
-                        button("b-home", 4, "Casa", "", "amber", app("Home")),
-                        button("b-back", 14, "Volver", "arrow-left", "amber", page("inicio")),
+                        button("b-term", 0, "Terminal", "", "graphite", app("Terminal")),
+                        button("b-safari", 1, "Safari", "", "teal", app("Safari")),
+                        button("b-finder", 2, "Finder", "", "mint", app("Finder")),
+                        button("b-music", 3, "Música", "", "coral", app("Music")),
+                        button("b-back", 19, "Volver", "arrow-left", "amber", page("inicio")),
                     ],
                 },
             ],

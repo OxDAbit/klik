@@ -26,6 +26,7 @@ Created:  30/11/2026
   var token = null;
   var stopped = false;
   var bootId = null;
+  var preloaded = [];
 
   var $ = function (id) { return document.getElementById(id); };
 
@@ -146,6 +147,7 @@ Created:  30/11/2026
         }
         bootId = msg.boot || bootId;
         config = msg.config;
+        preloadImages();
         document.body.className = 'theme-' + (config.theme || 'dark');
         render();
       } else if (msg.type === 'result') {
@@ -288,6 +290,45 @@ Created:  30/11/2026
   }
 
   /**
+   * @brief  Dirección del icono o imagen de un botón, o null si usa un símbolo.
+   *
+   * @param[in]  button  {Object} Botón.
+   * @return {string|null} URL de la imagen.
+   */
+  function imageUrl(button) {
+    var icon = button.icon || {};
+    var t = encodeURIComponent(token);
+    if (icon.kind === 'app' && button.action && button.action.name) {
+      return '/appicon?t=' + t + '&name=' + encodeURIComponent(button.action.name);
+    }
+    if (icon.kind === 'image' && icon.file) {
+      return '/image?t=' + t + '&file=' + encodeURIComponent(icon.file);
+    }
+    return null;
+  }
+
+  /**
+   * @brief  Precarga las imágenes de todas las páginas.
+   *
+   * Así, al cambiar de página, los iconos ya están en la caché del iPad y
+   * aparecen al momento en lugar de cargarse uno a uno.
+   */
+  function preloadImages() {
+    preloaded = [];
+    for (var p = 0; p < config.pages.length; p++) {
+      var buttons = config.pages[p].buttons;
+      for (var b = 0; b < buttons.length; b++) {
+        var url = imageUrl(buttons[b]);
+        if (url) {
+          var img = new Image();
+          img.src = url;
+          preloaded.push(img);
+        }
+      }
+    }
+  }
+
+  /**
    * @brief  Crea el icono de un botón: símbolo, icono real de la app o imagen propia.
    *
    * @param[in]  button  {Object} Botón.
@@ -295,20 +336,13 @@ Created:  30/11/2026
    */
   function makeIcon(button) {
     var icon = button.icon || {};
-    var t = encodeURIComponent(token);
     var img;
-    if (icon.kind === 'app' && button.action && button.action.name) {
+    var url = imageUrl(button);
+    if (url) {
       img = document.createElement('img');
-      img.className = 'appicon';
+      img.className = icon.kind === 'app' ? 'appicon' : 'photo';
       img.alt = '';
-      img.src = '/appicon?t=' + t + '&name=' + encodeURIComponent(button.action.name);
-      return img;
-    }
-    if (icon.kind === 'image' && icon.file) {
-      img = document.createElement('img');
-      img.className = 'photo';
-      img.alt = '';
-      img.src = '/image?t=' + t + '&file=' + encodeURIComponent(icon.file);
+      img.src = url;
       return img;
     }
     if (icon.kind === 'brand') {

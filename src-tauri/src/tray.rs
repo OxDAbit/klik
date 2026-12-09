@@ -11,13 +11,18 @@ Created:  01/12/2026
 */
 
 use tauri::image::Image;
-use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
+use crate::state::Shared;
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow, Wry};
 use tauri_plugin_autostart::ManagerExt;
+use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
-/// Elemento del menú que muestra si hay un iPad conectado.
-pub struct TrayStatus(MenuItem<Wry>);
+/// Elementos del menú que cambian de texto: estado del iPad y perfil activo.
+pub struct TrayStatus {
+    ipad: MenuItem<Wry>,
+    profile: MenuItem<Wry>,
+}
 
 /**
  * @brief  Crea el icono de la barra de menús con su menú.
@@ -32,6 +37,22 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
     let login_on = app.autolaunch().is_enabled().unwrap_or(false);
     let login = CheckMenuItem::with_id(app, "login", "Abrir al iniciar sesión", true, login_on, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Salir de KLIK", true, None::<&str>)?;
+    let profile_label = app
+        .try_state::<Shared>()
+        .map(|s| s.profile_info().label)
+        .unwrap_or_else(|| "Perfil público".into());
+    let profile_info = MenuItem::with_id(app, "profile-info", profile_label, false, None::<&str>)?;
+    let profile_menu = Submenu::with_items(
+        app,
+        "Perfil",
+        true,
+        &[
+            &profile_info,
+            &PredefinedMenuItem::separator(app)?,
+            &MenuItem::with_id(app, "profile-pick", "Elegir carpeta del perfil…", true, None::<&str>)?,
+            &MenuItem::with_id(app, "profile-public", "Usar perfil público", true, None::<&str>)?,
+        ],
+    )?;
     let menu = Menu::with_items(
         app,
         &[
@@ -40,6 +61,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
             &open,
             &connect,
             &PredefinedMenuItem::separator(app)?,
+            &profile_menu,
             &login,
             &PredefinedMenuItem::separator(app)?,
             &quit,
@@ -65,13 +87,65 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
                 let _ = if enabled { launcher.disable() } else { launcher.enable() };
                 let _ = login_item.set_checked(launcher.is_enabled().unwrap_or(!enabled));
             }
+            "profile-pick" => pick_profile(app),
+            "profile-public" => apply_profile(app, None),
             "quit" => app.exit(0),
             _ => {}
         })
         .build(app)?;
 
-    app.manage(TrayStatus(status));
+    app.manage(TrayStatus { ipad: status, profile: profile_info });
     Ok(())
+}
+
+/**
+ * @brief  Pide al usuario la carpeta de su perfil personal y la activa.
+ *
+ * @param[in]  app  Manejador de la app de Tauri.
+ */
+fn pick_profile(app: &AppHandle) {
+    show_window(app);
+    let handle = app.clone();
+    let mut dialog = app.dialog().file().set_title("Carpeta del perfil de KLIK");
+    if let Some(window) = app.get_webview_window("main") {
+        dialog = dialog.set_parent(&window);
+    }
+    dialog.pick_folder(move |folder| {
+        if let Some(path) = folder.and_then(|f| f.into_path().ok()) {
+            apply_profile(&handle, Some(path));
+        }
+    });
+}
+
+/**
+ * @brief  Activa un perfil y actualiza el menú; si falla, lo explica.
+ *
+ * @param[in]  app  Manejador de la app de Tauri.
+ * @param[in]  dir  Carpeta del perfil personal, o None para el público.
+ */
+fn apply_profile(app: &AppHandle, dir: Option<std::path::PathBuf>) {
+    let Some(state) = app.try_state::<Shared>() else { return };
+    match state.set_profile(dir) {
+        Ok(()) => refresh_profile(app),
+        Err(e) => {
+            app.dialog()
+                .message(e)
+                .title("No se pudo cambiar de perfil")
+                .kind(MessageDialogKind::Error)
+                .show(|_| {});
+        }
+    }
+}
+
+/**
+ * @brief  Actualiza en el menú el nombre del perfil activo.
+ *
+ * @param[in]  app  Manejador de la app de Tauri.
+ */
+pub fn refresh_profile(app: &AppHandle) {
+    if let (Some(status), Some(state)) = (app.try_state::<TrayStatus>(), app.try_state::<Shared>()) {
+        let _ = status.profile.set_text(state.profile_info().label);
+    }
 }
 
 /**
@@ -111,6 +185,6 @@ pub fn hide_window(window: &WebviewWindow) {
  */
 pub fn set_status(app: &AppHandle, connected: bool) {
     if let Some(status) = app.try_state::<TrayStatus>() {
-        let _ = status.0.set_text(if connected { "iPad conectado" } else { "Ningún iPad conectado" });
+        let _ = status.ipad.set_text(if connected { "iPad conectado" } else { "Ningún iPad conectado" });
     }
 }
