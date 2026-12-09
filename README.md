@@ -5,7 +5,7 @@
 <h1 align="center">KLIK</h1>
 
 <p align="center">
-  Convierte tu iPad viejo en una botonera para tu Mac<br>
+  Convierte tu iPad viejo en una _Steam Deck_ para tu Mac<br>
   <sub>by <a href="https://oxdabit.com"><img src="assets/oxdabit.png" alt="" width="16" height="16"> <b>0xDA</b> bit</a></sub>
 </p>
 
