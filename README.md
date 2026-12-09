@@ -58,7 +58,35 @@ Básicamente el Mac se encarga de levantar una web por la red local, el iPad la 
 - [Rust](https://rustup.rs) 1.77 o posterior y Node.js 18 o posterior (solo para compilar).
 - Mac e iPad en la misma red.
 
+## Instalación
+
+1. Descarga el `.dmg` de la última versión en [Releases](https://github.com/OxDAbit/klik/releases).
+2. Ábrelo y arrastra **KLIK** a Aplicaciones.
+3. La app no está firmada con un certificado de Apple, así que la primera vez macOS avisará de que no puede comprobar el desarrollador. Haz clic derecho sobre KLIK → **Abrir** → **Abrir**. Si no aparece la opción, ve a Ajustes del Sistema → Privacidad y seguridad y pulsa **Abrir igualmente**.
+4. KLIK arranca sin ventana: aparece como una «K» en la barra de menús y se abrirá sola al iniciar sesión.
+
 ## Uso
+
+1. En la «K» de la barra de menús, elige **Conectar iPad…**.
+2. Escanea el QR con la cámara del iPad (en la misma red wifi) y abre el enlace en Safari.
+3. En Safari, pulsa Compartir → «Añadir a pantalla de inicio» para usar KLIK a pantalla completa, como una app.
+4. La primera vez que uses un atajo, macOS pedirá permiso de **Accesibilidad** para KLIK (Ajustes del Sistema → Privacidad y seguridad → Accesibilidad). Al conectar el iPad, permite también las conexiones entrantes si macOS lo pregunta.
+5. Para crear o cambiar botones, elige **Abrir KLIK** en el menú de la barra de menús.
+
+### En el iPad
+
+| Gesto | Qué hace |
+|---|---|
+| Tocar un botón | Ejecuta su acción en el Mac al levantar el dedo. El botón da un destello si ha ido bien y muestra el error si algo falla. |
+| Deslizar hacia la izquierda | Pasa a la página siguiente (de Home a Apps, y a las que añadas). |
+| Deslizar hacia la derecha | Vuelve a la página anterior. |
+
+- Las páginas siguen el orden del editor del Mac, así que el gesto funciona con cualquier número de páginas.
+- En la primera y en la última página la botonera hace un pequeño rebote para indicar que no hay más en esa dirección.
+- Si el dedo se desplaza mientras tocas un botón, la pulsación se cancela: así un deslizamiento que empieza encima de un botón no lo dispara.
+- Si el iPad tiene activado «Reducir movimiento», el cambio de página es instantáneo, sin animación.
+
+### Compilar desde el código
 
 ```bash
 npm install
@@ -70,11 +98,6 @@ Para generar la app (`.app` y `.dmg` en `src-tauri/target/release/bundle/`):
 ```bash
 npm run build
 ```
-
-1. Abre KLIK en el Mac.
-2. Escanea el QR con la cámara del iPad y abre el enlace en Safari.
-3. En Safari, pulsa Compartir → «Añadir a pantalla de inicio» para usarla a pantalla completa.
-4. La primera vez que uses un atajo, macOS pedirá permiso de **Accesibilidad** para KLIK (Ajustes del Sistema → Privacidad y seguridad → Accesibilidad).
 
 ## Perfiles
 
@@ -106,7 +129,9 @@ klik/
 │       ├── server.rs     Servidor HTTP + WebSocket para el iPad
 │       ├── actions.rs    Teclas, multimedia, apps, URLs y comandos
 │       ├── config.rs     Modelo de páginas y botones, y guardado
-│       ├── state.rs      Estado compartido y token de emparejamiento
+│       ├── state.rs      Estado compartido, perfiles y token de emparejamiento
+│       ├── tray.rs       Icono y menú de la barra de menús
+│       ├── appicons.rs   Iconos reales de las apps del Mac
 │       └── commands.rs   Comandos que usa el editor
 ├── ui/               Editor del Mac (HTML, CSS y JS)
 ├── pad/              Web del iPad (ES5, PWA)
