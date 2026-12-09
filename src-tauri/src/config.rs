@@ -3,7 +3,7 @@
 Name:     src-tauri/src/config.rs
 Purpose:  Modelo de datos de KLIK (páginas, botones y acciones) y su
           persistencia en disco como JSON dentro de la carpeta de la app.
-Version:  v0.0.5
+Version:  v0.0.6
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -218,9 +218,10 @@ impl Default for Config {
      * @brief  Configuración del perfil público, la que trae KLIK de serie.
      *
      * Cuadrícula de 5 × 4 con dos páginas: Home (multimedia, copiar y pegar,
-     * volumen, Claude, VS Code y acceso a Apps) y Apps (Terminal, Safari,
-     * Finder, Música y Volver). Los perfiles personales se cargan aparte,
-     * desde una carpeta elegida en el menú de la barra de menús.
+     * volumen, Claude y VS Code) y Apps (Terminal, Safari, Finder y Música).
+     * En el iPad se pasa de una a otra deslizando el dedo. Los perfiles
+     * personales se cargan aparte, desde una carpeta elegida en el menú de
+     * la barra de menús.
      *
      * @return Config del perfil público.
      */
@@ -228,7 +229,6 @@ impl Default for Config {
         let media = |c: &str| Action::Media { command: c.into() };
         let keys = |k: &str| Action::Shortcut { keys: k.into() };
         let app = |n: &str| Action::App { name: n.into() };
-        let page = |p: &str| Action::Page { page_id: p.into() };
         Config {
             version: 1,
             theme: default_theme(),
@@ -249,7 +249,6 @@ impl Default for Config {
                         button("b-paste", 9, "Pegar", "clipboard-paste", "teal", keys("cmd+v")),
                         button("b-vscode", 15, "VS Code", "", "teal", app("Visual Studio Code")),
                         button("b-claude", 16, "Claude", "", "coral", app("Claude")),
-                        button("b-apps", 19, "Apps", "folder", "coral", page("apps")),
                     ],
                 },
                 Page {
@@ -260,7 +259,6 @@ impl Default for Config {
                         button("b-safari", 1, "Safari", "", "teal", app("Safari")),
                         button("b-finder", 2, "Finder", "", "mint", app("Finder")),
                         button("b-music", 3, "Música", "", "coral", app("Music")),
-                        button("b-back", 19, "Volver", "arrow-left", "amber", page("inicio")),
                     ],
                 },
             ],

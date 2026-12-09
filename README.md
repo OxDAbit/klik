@@ -78,12 +78,12 @@ npm run build
 
 ## Perfiles
 
-KLIK trae de serie un **perfil público**: una botonera de 5 × 4 con multimedia, copiar y pegar, volumen, Claude, VS Code y una página Apps con Terminal, Safari, Finder y Música.
+KLIK trae de serie un **perfil público**: una botonera de 5 × 4 con una página Home (multimedia, copiar y pegar, volumen, VS Code y Claude) y una página Apps (Terminal, Safari, Finder y Música). En el iPad se pasa de una a otra deslizando el dedo.
 
 <table>
   <tr>
-    <td align="center"><img src="assets/screenshots/botonera-home.png" alt="Página Home del perfil público: multimedia, copiar, pegar, volumen, VS Code, Claude y acceso a Apps" width="420"><br><sub>Home</sub></td>
-    <td align="center"><img src="assets/screenshots/botonera-apps.png" alt="Página Apps del perfil público: Terminal, Safari, Finder, Música y Volver" width="420"><br><sub>Apps</sub></td>
+    <td align="center"><img src="assets/screenshots/botonera-home.png" alt="Página Home del perfil público: multimedia, copiar, pegar, volumen, VS Code y Claude" width="420"><br><sub>Home</sub></td>
+    <td align="center"><img src="assets/screenshots/botonera-apps.png" alt="Página Apps del perfil público: Terminal, Safari, Finder y Música" width="420"><br><sub>Apps</sub></td>
   </tr>
 </table>
 
