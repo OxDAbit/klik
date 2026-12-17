@@ -5,7 +5,7 @@ Purpose:  Lógica de la botonera del iPad: se conecta al Mac por WebSocket,
           pinta las páginas de botones, envía cada pulsación y cambia de
           página al deslizar el dedo en horizontal. Escrito en
           ES5 para que funcione en Safari de iPads antiguos.
-Version:  v0.0.6
+Version:  v0.0.7
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -396,7 +396,14 @@ Created:  30/11/2026
       el.className = 'key empty';
       return el;
     }
-    el.className = 'key c-' + (button.color || 'teal');
+    var color = button.color || 'teal';
+    if (color.charAt(0) === '#') {
+      // Color libre elegido en el editor: va como variable, no como clase.
+      el.className = 'key';
+      el.style.setProperty('--accent', color);
+    } else {
+      el.className = 'key c-' + color;
+    }
     el.setAttribute('data-id', button.id);
 
     var icon = makeIcon(button);

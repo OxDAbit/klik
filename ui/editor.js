@@ -3,7 +3,7 @@
 Name:     ui/editor.js
 Purpose:  Lógica del editor de KLIK en el Mac: páginas, cuadrícula, botones
           y sus acciones, guardado automático y emparejamiento con QR.
-Version:  v0.0.5
+Version:  v0.0.7
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -12,7 +12,14 @@ Created:  30/11/2026
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 
-const COLORS = ['teal', 'mint', 'coral', 'amber', 'graphite'];
+const COLORS = {
+  teal: 'Verde',
+  mint: 'Menta',
+  coral: 'Coral',
+  amber: 'Ámbar',
+  graphite: 'Grafito',
+  blue: 'Azul cianotipo',
+};
 const MEDIA = {
   play_pause: 'Play / Pausa',
   next: 'Siguiente pista',
@@ -175,8 +182,9 @@ function renderGrid() {
 
   for (let slot = 0; slot < columns * rows; slot++) {
     const button = buttonAt(slot);
-    const key = el('div', button ? `key c-${button.color}` : 'key empty');
+    const key = el('div', button ? 'key' : 'key empty');
     if (button) {
+      paint(key, button.color);
       key.append(iconFor(button), el('div', 'label', button.label));
       key.onpointerdown = (e) => startDrag(e, slot, key);
     } else {
@@ -560,6 +568,50 @@ function closeInspector() {
 }
 
 /**
+ * @brief  Aplica a un botón de la cuadrícula su color de la paleta o libre.
+ *
+ * @param[in]  key    {HTMLElement} Botón de la cuadrícula.
+ * @param[in]  color  {string} Nombre de la paleta o color libre «#rrggbb».
+ */
+function paint(key, color) {
+  if (color && color.startsWith('#')) {
+    key.style.setProperty('--accent', color);
+  } else {
+    key.classList.add(`c-${color || 'teal'}`);
+  }
+}
+
+/**
+ * @brief  Crea la última bola de color, que abre el selector de color del Mac.
+ *
+ * Si el botón ya lleva un color libre, la bola lo muestra y queda marcada;
+ * si no, enseña un degradado para indicar que se puede elegir cualquiera.
+ *
+ * @param[in]  button   {Object} Botón que se edita.
+ * @param[in]  changed  {Function} Se llama tras cada cambio.
+ * @return {HTMLElement} La bola con el selector dentro.
+ */
+function customSwatch(button, changed) {
+  const custom = button.color.startsWith('#');
+  const sw = el('label', `custom${custom ? ' active' : ''}`);
+  sw.title = 'Otro color…';
+  if (custom) sw.style.setProperty('--accent', button.color);
+  const picker = el('input');
+  picker.type = 'color';
+  picker.value = custom ? button.color : '#1c3f6e';
+  // «input» llega mientras se mueve el selector; se pinta sin rehacer el panel.
+  picker.oninput = (e) => {
+    button.color = e.target.value;
+    sw.classList.add('active');
+    sw.style.setProperty('--accent', button.color);
+    for (const other of sw.parentElement.children) other.classList.toggle('active', other === sw);
+    changed();
+  };
+  sw.append(picker);
+  return sw;
+}
+
+/**
  * @brief  Pinta el formulario de un botón.
  *
  * @param[in]  panel   {HTMLElement} Panel donde se pinta.
@@ -574,12 +626,13 @@ function renderButtonInspector(panel, button) {
   f('label').oninput = (e) => { button.label = e.target.value; changed(); };
   renderIconPicker(f('iconkind'), f('iconbody'), button, changed);
 
-  for (const color of COLORS) {
+  for (const [color, name] of Object.entries(COLORS)) {
     const sw = el('button', `c-${color}${button.color === color ? ' active' : ''}`);
-    sw.title = color;
+    sw.title = name;
     sw.onclick = () => { button.color = color; changed(); renderInspector(); };
     f('color').append(sw);
   }
+  f('color').append(customSwatch(button, changed));
 
   f('type').value = button.action.type;
   f('type').onchange = (e) => {

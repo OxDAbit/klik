@@ -3,7 +3,7 @@
 Name:     src-tauri/src/config.rs
 Purpose:  Modelo de datos de KLIK (páginas, botones y acciones) y su
           persistencia en disco como JSON dentro de la carpeta de la app.
-Version:  v0.0.6
+Version:  v0.0.7
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -146,7 +146,8 @@ pub struct Button {
     pub slot: u32,
     pub label: String,
     pub icon: Icon,
-    /// Nombre de color de la paleta de marca (teal, mint, coral, amber, graphite).
+    /// Color de la paleta de marca (teal, mint, coral, amber, graphite, blue)
+    /// o uno libre en formato `#rrggbb`.
     #[serde(default = "default_color")]
     pub color: String,
     pub action: Action,
@@ -171,6 +172,25 @@ pub struct Config {
     pub columns: u32,
     pub rows: u32,
     pub pages: Vec<Page>,
+}
+
+/**
+ * @brief  Comprueba que un color sea de la paleta o un hexadecimal `#rrggbb`.
+ *
+ * El color llega al iPad como clase CSS o como variable de estilo, así que
+ * no se acepta ningún otro texto.
+ *
+ * @param[in]  color  Color guardado en el botón.
+ * @return bool true si el color es válido.
+ */
+pub fn is_color(color: &str) -> bool {
+    const PALETTE: [&str; 6] = ["teal", "mint", "coral", "amber", "graphite", "blue"];
+    if PALETTE.contains(&color) {
+        return true;
+    }
+    color.len() == 7
+        && color.starts_with('#')
+        && color[1..].chars().all(|c| c.is_ascii_hexdigit())
 }
 
 /**
@@ -306,6 +326,9 @@ impl Config {
             for b in &page.buttons {
                 if b.slot >= slots {
                     return Err(format!("El botón «{}» queda fuera de la cuadrícula", b.label));
+                }
+                if !is_color(&b.color) {
+                    return Err(format!("El color del botón «{}» no es válido", b.label));
                 }
                 if let Icon::Image { file } = &b.icon {
                     if !is_image_name(file) {
@@ -448,6 +471,17 @@ mod tests {
         assert!(is_image_name("0123456789abcdef0123456789abcdef.png"));
         assert!(!is_image_name("../config.json"));
         assert!(!is_image_name("0123456789abcdef0123456789abcdef.jpg"));
+    }
+
+    #[test]
+    fn colores() {
+        assert!(is_color("teal"));
+        assert!(is_color("blue"));
+        assert!(is_color("#1c3F6e"));
+        assert!(!is_color("#1c3f6"));
+        assert!(!is_color("#1c3f6g"));
+        assert!(!is_color("red"));
+        assert!(!is_color("teal\" onclick=\"x"));
     }
 
     #[test]

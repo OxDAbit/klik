@@ -4,7 +4,7 @@ Name:     pad/pad.css
 Purpose:  Estilos de la botonera del iPad con la identidad de 0xDA bit:
           fondo grafito, anillos HUD y acentos teal, coral y amber.
           Compatible con Safari de iOS 10.3 en adelante.
-Version:  v0.0.6
+Version:  v0.0.7
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -21,6 +21,7 @@ Created:  30/11/2026
   --coral: #F0997B;
   --amber: #EF9F27;
   --graphite: #5F5E5A;
+  --blue: #1C3F6E;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -171,6 +172,7 @@ body {
 .c-coral { --accent: var(--coral); }
 .c-amber { --accent: var(--amber); }
 .c-graphite { --accent: var(--graphite); }
+.c-blue { --accent: var(--blue); }
 
 .notice {
   position: fixed;
