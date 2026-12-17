@@ -4,7 +4,7 @@ Name:     src-tauri/src/tray.rs
 Purpose:  Icono y menú de KLIK en la barra de menús de macOS. KLIK vive ahí
           como servidor del iPad; la ventana del editor solo se abre desde
           este menú, y mientras está cerrada la app no aparece en el Dock.
-Version:  v0.0.5
+Version:  v0.0.7
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  01/12/2026
 -------------------------------------------------------------------------------
@@ -159,12 +159,39 @@ pub fn refresh_profile(app: &AppHandle) {
 pub fn show_window(app: &AppHandle) {
     #[cfg(target_os = "macos")]
     let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
+    set_dev_icon();
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
     }
 }
+
+/**
+ * @brief  Pone el icono de KLIK en el Dock y en Cmd+Tab cuando se ejecuta en desarrollo.
+ *
+ * Con «npm run dev» macOS lanza el binario suelto, sin el paquete .app, y
+ * muestra el icono genérico de ejecutable. La app de la release no lo
+ * necesita: su icono va en el paquete (icon.icns).
+ */
+#[cfg(all(target_os = "macos", debug_assertions))]
+pub fn set_dev_icon() {
+    use objc2::{AllocAnyThread, MainThreadMarker};
+    use objc2_app_kit::{NSApplication, NSImage};
+    use objc2_foundation::NSData;
+
+    let Some(mtm) = MainThreadMarker::new() else { return };
+    let data = NSData::with_bytes(include_bytes!("../icons/128x128@2x.png"));
+    if let Some(image) = NSImage::initWithData(NSImage::alloc(), &data) {
+        unsafe { NSApplication::sharedApplication(mtm).setApplicationIconImage(Some(&image)) };
+    }
+}
+
+/**
+ * @brief  En la release (y fuera de macOS) el icono ya lo pone el sistema.
+ */
+#[cfg(not(all(target_os = "macos", debug_assertions)))]
+pub fn set_dev_icon() {}
 
 /**
  * @brief  Oculta la ventana del editor; KLIK sigue como servidor en la barra de menús.

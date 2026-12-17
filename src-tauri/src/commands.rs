@@ -4,7 +4,7 @@ Name:     src-tauri/src/commands.rs
 Purpose:  Comandos que la ventana del Mac (el editor) invoca en el backend:
           leer y guardar la configuración, datos de conexión con QR, probar
           un botón y regenerar el token de emparejamiento.
-Version:  v0.0.1
+Version:  v0.0.7
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -100,7 +100,20 @@ pub async fn test_button(state: State<'_, Shared>, page: String, button: String)
         .find_button(&page, &button)
         .map(|b| b.action.clone())
         .ok_or("Guarda el botón antes de probarlo")?;
-    actions::run(&state.app, &action).await
+    let result = actions::run(&state.app, &action).await;
+    state.status_kick.notify_one();
+    result
+}
+
+/**
+ * @brief  Devuelve qué apps de los botones están abiertas y si hay música sonando.
+ *
+ * @param[in]  state  Estado compartido de KLIK.
+ * @return crate::status::Status con el último estado leído.
+ */
+#[tauri::command]
+pub fn app_status(state: State<'_, Shared>) -> crate::status::Status {
+    state.status.borrow().clone()
 }
 
 /**

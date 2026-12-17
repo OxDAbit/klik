@@ -18,6 +18,8 @@ Created:  30/11/2026
   var PAGE_KEY = 'klik.page';
 
   var config = null;
+  // Estado del Mac: apps abiertas y si suena Música o Spotify.
+  var macStatus = { open: [], playing: false };
   var pageId = null;
   var socket = null;
   var retryDelay = 1000;
@@ -155,8 +157,11 @@ Created:  30/11/2026
         bootId = msg.boot || bootId;
         config = msg.config;
         preloadImages();
-        document.body.className = 'theme-' + (config.theme || 'dark');
+        document.body.className = 'theme-' + (config.theme || 'filamento');
         render();
+      } else if (msg.type === 'status') {
+        macStatus = msg.status || macStatus;
+        applyStatus();
       } else if (msg.type === 'result') {
         flash(msg.button, msg.ok);
         if (!msg.ok && msg.error) { toast(msg.error); }
@@ -398,15 +403,21 @@ Created:  30/11/2026
     }
     var color = button.color || 'teal';
     if (color.charAt(0) === '#') {
-      // Color libre elegido en el editor: va como variable, no como clase.
+      // Color libre elegido en el editor: sus tonos se calculan aquí.
       el.className = 'key';
-      el.style.setProperty('--accent', color);
+      var tones = colorTones(color);
+      for (var name in tones) {
+        if (tones.hasOwnProperty(name)) { el.style.setProperty('--' + name, tones[name]); }
+      }
     } else {
       el.className = 'key c-' + color;
     }
     el.setAttribute('data-id', button.id);
+    el.setAttribute('aria-label', button.label);
 
     var icon = makeIcon(button);
+    // Las teclas con icono de app o imagen propia se tratan aparte en algunos temas.
+    if (icon.tagName === 'IMG') { el.className += ' has-image'; }
     var label = document.createElement('div');
     label.className = 'label';
     label.textContent = button.label;
@@ -415,7 +426,89 @@ Created:  30/11/2026
 
     // Los toques y deslizamientos se gestionan en el documento (gestureStart…).
     el._klikButton = button;
+    if (isIdle(button)) { el.className += ' idle'; }
     return el;
+  }
+
+  /**
+   * @brief  Tonos de un color libre para el estilo del botón.
+   *
+   * Los colores de la paleta los trae pad.css; los libres («#rrggbb») se
+   * calculan aquí porque Safari de iOS 10 no sabe mezclar colores en CSS.
+   *
+   * @param[in]  hex  {string} Color en formato «#rrggbb».
+   * @return {Object} Los mismos tonos que trae pad.css para cada color de la
+   *         paleta: accent, deep (sobre papel), on (símbolo sobre el color),
+   *         layer (línea de capa) y led (luz del LED).
+   */
+  function colorTones(hex) {
+    var rgb = [1, 3, 5].map(function (i) { return parseInt(hex.substr(i, 2), 16); });
+    var mix = function (to, amount) {
+      return 'rgb(' + rgb.map(function (c) { return Math.round(c + (to - c) * amount); }).join(', ') + ')';
+    };
+    // Luminancia aproximada: sobre colores claros el símbolo va oscuro.
+    var light = (rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) / 1000 > 150;
+    return {
+      accent: hex,
+      deep: mix(0, 0.25),
+      on: light ? mix(0, 0.7) : '#FFFFFF',
+      layer: mix(0, 0.08),
+      led: mix(255, 0.35)
+    };
+  }
+
+  /**
+   * @brief  Indica si un botón va apagado (app cerrada).
+   *
+   * Solo se apagan los botones de app cuando la app está cerrada; el resto
+   * (multimedia, sistema, atajos, webs…) siempre están disponibles.
+   *
+   * @param[in]  button  {Object} Botón.
+   * @return {boolean} true si la app del botón está cerrada.
+   */
+  function isIdle(button) {
+    var action = button.action || {};
+    if (action.type !== 'app') { return false; }
+    return macStatus.open.indexOf(action.name) < 0;
+  }
+
+  /**
+   * @brief  Símbolo que muestra un botón según el estado del Mac.
+   *
+   * Un botón de Play / Pausa con el símbolo de play o de pausa enseña la
+   * pausa mientras suena algo y el play cuando está parado.
+   *
+   * @param[in]  button  {Object} Botón.
+   * @return {string} Nombre del símbolo.
+   */
+  function symbolName(button) {
+    var icon = button.icon || {};
+    var action = button.action || {};
+    var media = action.type === 'media' && action.command === 'play_pause';
+    if (media && (icon.name === 'play' || icon.name === 'pause')) {
+      return macStatus.playing ? 'pause' : 'play';
+    }
+    return icon.name;
+  }
+
+  /**
+   * @brief  Aplica el estado del Mac a los botones que hay en pantalla.
+   *
+   * Enciende o apaga los botones de app y cambia el icono de Play / Pausa
+   * sin volver a pintar la cuadrícula.
+   */
+  function applyStatus() {
+    var keys = document.querySelectorAll('.key');
+    for (var i = 0; i < keys.length; i++) {
+      var el = keys[i];
+      var button = el._klikButton;
+      if (!button) { continue; }
+      el.classList.toggle('idle', isIdle(button));
+      var glyph = el.querySelector('.glyph');
+      if (glyph && glyph.getAttribute('data-symbol') !== symbolName(button)) {
+        el.replaceChild(makeIcon(button), glyph);
+      }
+    }
   }
 
   /**
@@ -481,9 +574,11 @@ Created:  30/11/2026
       img.src = 'oxdabit.png';
       return img;
     }
-    var entry = KLIK_SYMBOLS[icon.name] || KLIK_SYMBOLS.star;
+    var name = symbolName(button);
+    var entry = KLIK_SYMBOLS[name] || KLIK_SYMBOLS.star;
     var glyph = document.createElement('div');
     glyph.className = 'glyph';
+    glyph.setAttribute('data-symbol', name);
     glyph.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
       'stroke-linecap="round" stroke-linejoin="round">' + entry[0] + '</svg>';
     return glyph;

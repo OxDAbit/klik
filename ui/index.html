@@ -50,13 +50,32 @@ Created:  30/11/2026
               <label>Columnas <select id="columns"></select></label>
               <label>Filas <select id="rows"></select></label>
             </div>
-            <div class="field">
-              <span>Modo</span>
-              <div class="seg" id="theme">
-                <button data-theme="dark">Noche</button>
-                <button data-theme="light">Día</button>
-                <button data-theme="auto">Auto</button>
-              </div>
+          </div>
+        </div>
+        <div class="pop-wrap">
+          <button class="chip" id="templates-btn" title="Plantilla de la botonera" aria-expanded="false">
+            <span class="chip-icon" id="templates-icon"></span><span class="chip-label">Plantillas</span>
+          </button>
+          <div class="popover templates-pop hidden" id="templates-pop" role="dialog" aria-label="Plantilla de la botonera">
+            <h3>Plantillas</h3>
+            <p class="pop-hint">Cambia el aspecto de la botonera del iPad. Cada plantilla marca a su manera las apps que están cerradas.</p>
+            <div class="themes" id="theme">
+              <button data-theme="filamento">
+                <span class="sample pad-filamento"><i class="c-teal"></i><i class="c-coral"></i><i class="c-mint"></i><i class="off"></i></span>
+                <b>Filamento</b><small>Piezas impresas en PLA. Cerrada: solo el contorno.</small>
+              </button>
+              <button data-theme="cianotipo">
+                <span class="sample pad-cianotipo"><i class="c-teal"></i><i class="c-coral"></i><i class="c-mint"></i><i class="off"></i></span>
+                <b>Cianotipo</b><small>Teclas en papel sobre el plano. Cerrada: azul.</small>
+              </button>
+              <button data-theme="placa">
+                <span class="sample pad-placa"><i class="c-teal"></i><i class="c-coral"></i><i class="c-mint"></i><i class="off"></i></span>
+                <b>Placa</b><small>Una PCB con LED. Cerrada: LED apagado.</small>
+              </button>
+              <button data-theme="cuaderno">
+                <span class="sample pad-cuaderno"><i class="c-teal"></i><i class="c-coral"></i><i class="c-mint"></i><i class="off"></i></span>
+                <b>Cuaderno</b><small>Tinta azul en papel. Cerrada: boceto a lápiz.</small>
+              </button>
             </div>
           </div>
         </div>

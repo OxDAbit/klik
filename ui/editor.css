@@ -230,10 +230,6 @@ body.side-hidden .chip-label { display: none; }
 .paired-text { flex: 1; display: flex; flex-direction: column; gap: 4px; }
 .paired-text span { color: var(--muted); font-size: 12px; }
 
-/* Vista previa en modo día */
-.grid.pad-light { background: #ECEAE3; border-color: #DEDBD2; }
-.grid.pad-light .key { background: #FFFFFF; border-color: #DEDBD2; color: #2C2C2A; }
-.grid.pad-light .key.empty { background: transparent; color: #B5B2A8; }
 .hidden { display: none !important; }
 
 /* Diálogo propio (el webview no muestra confirm()) */
@@ -328,7 +324,7 @@ body.side-hidden .chip-label { display: none; }
   max-height: 100%;
   padding: 18px;
   border-radius: 26px;
-  background: #151514;
+  background-color: var(--bg);
   border: 1px solid var(--line);
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
 }
@@ -341,34 +337,26 @@ body.side-hidden .chip-label { display: none; }
   justify-content: center;
   min-width: 0;
   min-height: 0;
-  border-radius: 14px;
-  background: var(--panel-2);
-  border: 1px solid var(--line);
   cursor: pointer;
   overflow: hidden;
+  border-radius: var(--k-radius);
+  border: var(--k-border-w) solid var(--k-border);
+  background: var(--k-bg);
+  color: var(--k-ink);
+  box-shadow: var(--k-shadow);
 }
-.key::before {
-  content: "";
-  position: absolute;
-  top: 0; left: 18%; right: 18%;
-  height: 3px;
-  border-radius: 0 0 3px 3px;
-  background: var(--accent, var(--teal));
+/* Estado del botón, como en el iPad: apagado si la app está cerrada */
+.key.idle {
+  border-style: var(--k-off-style);
+  border-color: var(--k-off-border);
+  background: var(--k-off-bg);
+  color: var(--k-off-ink);
+  box-shadow: var(--k-off-shadow);
 }
-/* Símbolo blanco en un círculo del color del botón, como el Centro de control */
-.key .glyph {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
-  background: var(--accent, var(--teal));
-  color: #fff;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
-}
-.key .glyph svg { width: 22px; height: 22px; }
-.key .appicon { width: 50px; height: 50px; }
+.key.idle .appicon, .key.idle .photo, .key.idle .brand-logo { filter: grayscale(1); opacity: 0.35; }
+.key .glyph { display: flex; align-items: center; justify-content: center; }
+.key .glyph svg { width: 30px; height: 30px; }
+.key .appicon { width: 54px; height: 54px; }
 .key .brand-logo { width: 52px; height: 52px; }
 .key .photo { width: 46px; height: 46px; border-radius: 12px; object-fit: cover; }
 
@@ -409,9 +397,11 @@ body.side-hidden .chip-label { display: none; }
 .symbols button.active { border-color: var(--teal); background: rgba(29, 158, 117, 0.18); }
 .symbols svg { width: 24px; height: 24px; }
 .key .label { margin-top: 7px; max-width: 90%; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.key.empty { background: transparent; border: 1px dashed var(--line); color: var(--graphite); font-size: 22px; }
-.key.empty::before { display: none; }
-.key:hover { border-color: var(--graphite); }
+/* Botones sin nombre, como en el iPad; se ve al pasar el ratón. */
+.key .label { display: none; }
+.key.empty { background: transparent; border: 1px dashed var(--k-empty); box-shadow: none; color: var(--k-empty); font-size: 22px; }
+.key:not(.empty):hover { filter: brightness(1.06); }
+.key.empty:hover { border-color: var(--muted); }
 .key.selected { border-color: var(--teal); box-shadow: 0 0 0 2px rgba(29, 158, 117, 0.45); }
 .key:not(.empty) { cursor: grab; }
 .key, .key * { -webkit-user-drag: none; user-select: none; }
@@ -425,7 +415,6 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
   pointer-events: none;
   cursor: grabbing;
   transform: scale(1.06);
-  border-color: var(--graphite);
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
 }
 /* Destino libre: el botón se mueve ahí */
@@ -433,12 +422,141 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
 /* Destino ocupado: los dos botones se intercambian */
 .key.drop-swap { border-color: var(--amber); box-shadow: 0 0 0 2px rgba(239, 159, 39, 0.45); }
 
-.c-teal { --accent: var(--teal); }
-.c-mint { --accent: var(--mint); }
-.c-coral { --accent: var(--coral); }
-.c-amber { --accent: var(--amber); }
-.c-graphite { --accent: var(--graphite); }
-.c-blue { --accent: var(--blue); }
+/* Temas de la botonera (los mismos que pad/pad.css) */
+/* Tonos de cada color: principal, profundo (sobre papel), símbolo sobre el
+   color, línea de capa (Filamento) y luz del LED (Placa). */
+.c-teal { --accent: #1D9E75; --deep: #16805F; --on: #FFFFFF; --layer: #1A8F6A; --led: #2BD49C; }
+.c-mint { --accent: #5DCAA5; --deep: #2F8F6F; --on: #0E3B2C; --layer: #52B894; --led: #7FF0C8; }
+.c-coral { --accent: #F0997B; --deep: #C9603F; --on: #4A1B0C; --layer: #DE8869; --led: #FFAE8F; }
+.c-amber { --accent: #EF9F27; --deep: #B8770F; --on: #412402; --layer: #D98F1F; --led: #FFB547; }
+.c-graphite { --accent: #6B6A64; --deep: #4A4945; --on: #FFFFFF; --layer: #605F5A; --led: #D8D6CE; }
+.c-blue { --accent: #1C3F6E; --deep: #1C3F6E; --on: #FFFFFF; --layer: #183760; --led: #5B9BEA; }
+
+/* Cianotipo: el plano de la marca. Activa, la tecla se revela en papel. */
+.pad-cianotipo {
+  --bg: #0E1F38;
+  --panel: #18304F;
+  --line: rgba(239, 235, 228, 0.12);
+  --text: #EFEBE4;
+  --muted: rgba(239, 235, 228, 0.55);
+  --k-radius: 18px;
+  --k-border-w: 0;
+  --k-border: transparent;
+  --k-bg: #EFEBE4;
+  --k-shadow: inset 0 1px 0 #FFFFFF, inset 0 -4px 0 rgba(14, 31, 56, 0.16);
+  --k-off-style: solid;
+  --k-off-border: transparent;
+  --k-off-bg: #18304F;
+  --k-off-ink: rgba(239, 235, 228, 0.3);
+  --k-off-shadow: inset 0 1px 0 rgba(239, 235, 228, 0.07), inset 0 -4px 0 rgba(0, 0, 0, 0.18);
+  --k-empty: rgba(239, 235, 228, 0.1);
+}
+/* Tonos que dependen del color de cada tecla: se declaran en la tecla */
+.pad-cianotipo .key, .key.pad-cianotipo, .pad-cianotipo i {
+  --k-ink: var(--deep);
+}
+
+/* Placa: una PCB. Activa, su LED se enciende con el color del botón. */
+.pad-placa {
+  --bg: #123D2A;
+  --panel: #0E3222;
+  --line: rgba(201, 166, 70, 0.3);
+  --text: #EFEBE4;
+  --muted: rgba(239, 235, 228, 0.55);
+  --k-radius: 9px;
+  --k-border-w: 2px;
+  --k-border: #C9A646;
+  --k-bg: #0E3222;
+  --k-ink: #EFEBE4;
+  --k-shadow: none;
+  --k-off-style: solid;
+  --k-off-border: rgba(201, 166, 70, 0.28);
+  --k-off-bg: #0E3222;
+  --k-off-ink: rgba(239, 235, 228, 0.3);
+  --k-off-shadow: none;
+  --k-empty: rgba(201, 166, 70, 0.16);
+}
+.pad-placa .key:not(.empty):after {
+  content: "";
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--led);
+  box-shadow: 0 0 10px var(--led);
+}
+.pad-placa .key.idle:after { background: rgba(239, 235, 228, 0.12); box-shadow: none; }
+
+/* Filamento: piezas impresas en PLA mate, con las líneas de capa a la vista.
+   Apagada, solo queda el contorno de la pieza sin imprimir. */
+.pad-filamento {
+  --bg: #2A2A28;
+  --panel: #33332F;
+  --line: #45453F;
+  --text: #EFEBE4;
+  --muted: #9A9992;
+  --k-radius: 16px;
+  --k-border-w: 0;
+  --k-border: transparent;
+  --k-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.14);
+  --k-off-style: dashed;
+  --k-off-border: #5F5E5A;
+  --k-off-bg: transparent;
+  --k-off-ink: #6B6A64;
+  --k-off-shadow: none;
+  --k-empty: rgba(239, 235, 228, 0.08);
+}
+/* Tonos que dependen del color de cada tecla: se declaran en la tecla */
+.pad-filamento .key, .key.pad-filamento, .pad-filamento i {
+  --k-bg: repeating-linear-gradient(0deg, var(--accent) 0, var(--accent) 3px, var(--layer) 3px, var(--layer) 4px);
+  --k-ink: var(--on);
+}
+/* Las apps se imprimen en PLA natural para que su icono se vea con sus colores */
+.pad-filamento .key.has-image:not(.idle) {
+  background: repeating-linear-gradient(0deg, #EFEBE4 0, #EFEBE4 3px, #E2DDD3 3px, #E2DDD3 4px);
+}
+.pad-filamento .key.idle { border-width: 2px; }
+
+/* Cuaderno: papel cuadriculado y teclas trazadas a tinta azul.
+   Apagada, la tecla se queda en boceto a lápiz. */
+.pad-cuaderno {
+  --bg: #F4F2EC;
+  --panel: #FFFDF7;
+  --line: rgba(28, 63, 110, 0.2);
+  --text: #1C3F6E;
+  --muted: rgba(28, 63, 110, 0.6);
+  --toast: #FBE9E2;
+  --k-radius: 14px;
+  --k-border-w: 2.5px;
+  --k-border: #1C3F6E;
+  --k-bg: #FFFDF7;
+  --k-shadow: none;
+  --k-off-style: dashed;
+  --k-off-border: rgba(28, 63, 110, 0.35);
+  --k-off-bg: transparent;
+  --k-off-ink: rgba(28, 63, 110, 0.3);
+  --k-off-shadow: none;
+  --k-empty: rgba(28, 63, 110, 0.12);
+}
+/* Tonos que dependen del color de cada tecla: se declaran en la tecla */
+.pad-cuaderno .key, .key.pad-cuaderno, .pad-cuaderno i {
+  --k-ink: var(--deep);
+}
+.grid.pad-cuaderno {
+  background-image: linear-gradient(rgba(28, 63, 110, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(28, 63, 110, 0.07) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+/* Trazo a mano: cada tecla tiene las esquinas un poco distintas */
+.pad-cuaderno .key:nth-child(4n + 1) { border-radius: 12px 17px 11px 16px; }
+.pad-cuaderno .key:nth-child(4n + 2) { border-radius: 16px 11px 17px 12px; }
+.pad-cuaderno .key:nth-child(4n + 3) { border-radius: 11px 16px 12px 17px; }
+.pad-cuaderno .key:nth-child(4n) { border-radius: 17px 12px 16px 11px; }
+.pad-cuaderno .c-graphite { --deep: #1C3F6E; }
+
+
 
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
 .swatches button, .swatches .custom {
@@ -458,7 +576,17 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
   cursor: pointer;
   background: conic-gradient(#F0997B, #EF9F27, #5DCAA5, #1D9E75, #1C3F6E, #7F77DD, #F0997B);
 }
-.swatches .custom.active { background: var(--accent); }
+/* Con un color libre elegido, la bola sigue siendo el degradado y lleva
+   dentro el color elegido, para que se entienda que abre el selector. */
+.swatches .custom.active::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 1.5px var(--panel);
+  pointer-events: none;
+}
 .swatches .custom input {
   position: absolute;
   inset: 0;
@@ -481,3 +609,32 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
 }
 .foot .by { display: flex; align-items: center; gap: 5px; }
 .foot b { color: var(--text); }
+
+/* Plantillas: una tarjeta por plantilla con su muestra */
+.templates-pop { width: 300px; }
+.pop-hint { font-size: 12px; color: var(--muted); line-height: 1.45; margin-bottom: 12px; }
+.themes { display: flex; flex-direction: column; gap: 6px; }
+.themes button {
+  display: grid;
+  grid-template-columns: 86px 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  align-items: center;
+  padding: 7px;
+  text-align: left;
+  background: transparent;
+}
+.themes button.active { border-color: var(--teal); background: rgba(29, 158, 117, 0.1); }
+.themes b { font-weight: 600; color: var(--text); align-self: end; }
+.themes small { font-size: 11px; color: var(--muted); line-height: 1.35; align-self: start; }
+.themes .sample {
+  grid-row: 1 / 3;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+  padding: 6px;
+  border-radius: 7px;
+  background-color: var(--bg);
+}
+.themes .sample i { height: 16px; border-radius: 4px; background: var(--k-bg); box-shadow: var(--k-shadow); border: 1px solid var(--k-border); }
+.themes .sample i.off { background: var(--k-off-bg); border: 1px var(--k-off-style) var(--k-off-border); box-shadow: none; }

@@ -32,9 +32,10 @@ Básicamente el Mac se encarga de levantar una web por la red local, el iPad la 
 - **Texto y comandos**: escribe un texto o ejecuta un comando de shell.
 - **HomeKit y Atajos**: lanza cualquier atajo de la app Atajos. Para controlar un accesorio de HomeKit, crea un atajo con «Controlar Casa» y asígnalo a un botón.
 - **Páginas**: varias páginas de botones. En el iPad se pasa de una a otra deslizando el dedo en horizontal, o con botones que saltan a una página concreta.
-- **Editor en el Mac**: cuadrícula configurable (hasta 8×6), colores de marca, arrastrar y soltar, y botón para probar cada acción sin el iPad.
+- **Editor en el Mac**: cuadrícula configurable (hasta 8×6), colores de marca o uno libre, arrastrar y soltar, y botón para probar cada acción sin el iPad.
 - **Iconos al estilo macOS**: cada botón lleva un símbolo (129 iconos de [Lucide](https://lucide.dev) con buscador en castellano), el icono real de la app o una imagen propia.
-- **Modo día y noche**: la botonera puede ir en claro, en oscuro o seguir el modo del iPad.
+- **Plantillas**: cuatro estilos para la botonera (Filamento, Cianotipo, Placa y Cuaderno). Cada una marca a su manera qué apps están abiertas.
+- **Estado en vivo**: los botones de app se apagan cuando la app está cerrada, y Play / Pausa cambia de icono según suene la música en Música o Spotify.
 - **Un dispositivo a la vez**: al conectarse uno nuevo, el anterior se desconecta y puede recuperar la conexión con «Usar este iPad».
 - **Funciona en iPads antiguos**: la web del iPad está escrita en ES5 y va en Safari desde iOS 10.3.
 
@@ -86,6 +87,35 @@ Básicamente el Mac se encarga de levantar una web por la red local, el iPad la 
 - Si el dedo se desplaza mientras tocas un botón, la pulsación se cancela: así un deslizamiento que empieza encima de un botón no lo dispara.
 - Si el iPad tiene activado «Reducir movimiento», el cambio de página es instantáneo, sin animación.
 
+### Plantillas
+
+En el editor, el botón **Plantillas** del lateral (debajo de **Botonera**) cambia el aspecto de la botonera del iPad. El cambio se ve al momento en la vista previa del editor y en el iPad.
+
+| Plantilla | Botón activo | App cerrada |
+|---|---|---|
+| **Filamento** (de serie) | Pieza impresa en PLA del color del botón, con las líneas de capa a la vista. Las apps van en PLA natural para que su icono se vea con sus colores. | Solo el contorno discontinuo y el icono apagado. |
+| **Cianotipo** | Tecla en papel sobre el azul de la marca, con el icono en el tono oscuro de su color. | La tecla se queda en el azul del fondo. |
+| **Placa** | Una PCB con borde dorado y un LED encendido del color del botón. | LED apagado y borde atenuado. |
+| **Cuaderno** | Tecla trazada a tinta azul sobre papel cuadriculado. | Boceto discontinuo a lápiz. |
+
+<table>
+  <tr>
+    <td align="center"><img src="assets/screenshots/plantilla-filamento.png" alt="Plantilla Filamento: teclas de colores con líneas de capa; VS Code abierto en PLA natural y Claude cerrado, solo con el contorno" width="420"><br><sub>Filamento</sub></td>
+    <td align="center"><img src="assets/screenshots/plantilla-cianotipo.png" alt="Plantilla Cianotipo: teclas en papel sobre fondo azul; Claude cerrado se queda en azul" width="420"><br><sub>Cianotipo</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="assets/screenshots/plantilla-placa.png" alt="Plantilla Placa: teclas con borde dorado y LED encendido sobre una PCB verde; Claude cerrado con el LED apagado" width="420"><br><sub>Placa</sub></td>
+    <td align="center"><img src="assets/screenshots/plantilla-cuaderno.png" alt="Plantilla Cuaderno: teclas a tinta azul sobre papel cuadriculado; Claude cerrado en boceto discontinuo" width="420"><br><sub>Cuaderno</sub></td>
+  </tr>
+</table>
+
+<sub>Botonera de serie, página Home, con VS Code abierto y Claude cerrado.</sub>
+
+- Los botones que no abren una app (multimedia, sistema, atajos, webs…) están siempre activos.
+- KLIK sabe qué apps están abiertas revisando el Mac cada segundo y medio, y justo después de cada pulsación.
+- Para saber si suena la música, KLIK pregunta a Música y Spotify, solo si ya están abiertas. La primera vez, macOS pide permiso de **Automatización**; sin él, Play / Pausa se queda siempre en play.
+- Las configuraciones de versiones anteriores (modo Noche, Día o Auto) se abren con Filamento.
+
 ### Compilar desde el código
 
 ```bash
@@ -102,13 +132,6 @@ npm run build
 ## Perfiles
 
 KLIK trae de serie un **perfil público**: una botonera de 5 × 4 con una página Home (multimedia, copiar y pegar, volumen, VS Code y Claude) y una página Apps (Terminal, Safari, Finder y Música). En el iPad se pasa de una a otra deslizando el dedo.
-
-<table>
-  <tr>
-    <td align="center"><img src="assets/screenshots/botonera-home.png" alt="Página Home del perfil público: multimedia, copiar, pegar, volumen, VS Code y Claude" width="420"><br><sub>Home</sub></td>
-    <td align="center"><img src="assets/screenshots/botonera-apps.png" alt="Página Apps del perfil público: Terminal, Safari, Finder y Música" width="420"><br><sub>Apps</sub></td>
-  </tr>
-</table>
 
 Puedes guardar tu propia botonera en un **perfil personal**, en cualquier carpeta (por ejemplo, dentro de un repositorio privado):
 

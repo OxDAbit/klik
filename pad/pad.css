@@ -1,8 +1,8 @@
 /*
 -------------------------------------------------------------------------------
 Name:     pad/pad.css
-Purpose:  Estilos de la botonera del iPad con la identidad de 0xDA bit:
-          fondo grafito, anillos HUD y acentos teal, coral y amber.
+Purpose:  Estilos de la botonera del iPad y sus cuatro temas (Cianotipo,
+          Placa, Filamento y Cuaderno), con la identidad de 0xDA bit.
           Compatible con Safari de iOS 10.3 en adelante.
 Version:  v0.0.7
 Author:   David Alvarez Medina aka 0xDA_bit
@@ -22,6 +22,7 @@ Created:  30/11/2026
   --amber: #EF9F27;
   --graphite: #5F5E5A;
   --blue: #1C3F6E;
+  --toast: #3A2620;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -61,6 +62,7 @@ body {
   z-index: 0;
 }
 
+.hud { display: none; }
 .bar, .grid { position: relative; z-index: 1; }
 
 .bar {
@@ -82,9 +84,7 @@ body {
   flex: 1;
   text-align: center;
   color: var(--muted);
-  font-size: 13px;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
+  font-size: 15px;
 }
 
 .status { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; font-size: 12px; color: var(--muted); }
@@ -100,37 +100,44 @@ body {
   padding: 6px 20px 20px;
 }
 
+/* ---------------------------------------------------------------------------
+   Teclas. Cada tema define con variables cómo es una tecla activa, una tecla
+   apagada (app cerrada) y una casilla libre; el color de cada botón aporta
+   sus tonos (--accent, --deep, --on, --layer, --led).
+   --------------------------------------------------------------------------- */
 .key {
   position: relative;
   display: -webkit-flex;
   display: flex;
-  -webkit-flex-direction: column;
-  flex-direction: column;
   -webkit-align-items: center;
   align-items: center;
   -webkit-justify-content: center;
   justify-content: center;
   min-width: 0;
   min-height: 0;
-  border-radius: 18px;
-  background: var(--panel);
-  border: 1px solid var(--line);
   overflow: hidden;
-  -webkit-transition: -webkit-transform 0.08s ease, background 0.15s ease;
-  transition: transform 0.08s ease, background 0.15s ease;
+  border-radius: var(--k-radius);
+  border: var(--k-border-w) solid var(--k-border);
+  background: var(--k-bg);
+  color: var(--k-ink);
+  box-shadow: var(--k-shadow);
+  -webkit-transition: -webkit-transform 0.08s ease, opacity 0.2s ease;
+  transition: transform 0.08s ease, opacity 0.2s ease;
 }
-
-/* Franja de color de marca en la parte superior de cada botón */
-.key::before {
-  content: "";
-  position: absolute;
-  top: 0; left: 18%; right: 18%;
-  height: 3px;
-  border-radius: 0 0 3px 3px;
-  background: var(--accent, var(--teal));
+.key.idle {
+  border-style: var(--k-off-style);
+  border-color: var(--k-off-border);
+  background: var(--k-off-bg);
+  color: var(--k-off-ink);
+  box-shadow: var(--k-off-shadow);
 }
+.key.idle .appicon, .key.idle .photo, .key.idle .brand-logo {
+  -webkit-filter: grayscale(1);
+  filter: grayscale(1);
+  opacity: 0.35;
+}
+.key.empty { background: transparent; border: 1px dashed var(--k-empty); box-shadow: none; }
 
-/* Símbolo blanco en un círculo del color del botón, como el Centro de control */
 .key .glyph {
   display: -webkit-flex;
   display: flex;
@@ -138,41 +145,149 @@ body {
   align-items: center;
   -webkit-justify-content: center;
   justify-content: center;
-  width: 66px;
-  height: 66px;
-  border-radius: 50%;
-  background: var(--accent, var(--teal));
-  color: #fff;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
 }
-.key .glyph svg { width: 32px; height: 32px; }
-.key .appicon { width: 70px; height: 70px; }
+.key .glyph svg { width: 44px; height: 44px; }
+.key .appicon { width: 76px; height: 76px; }
 .key .brand-logo { width: 72px; height: 72px; }
 .key .photo { width: 66px; height: 66px; border-radius: 16px; object-fit: cover; }
-.key .label {
-  margin-top: 10px;
-  max-width: 90%;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* Botones sin nombre: solo el icono. */
+.key .label { display: none; }
+
+/* Al pulsar, la tecla se hunde */
+.key.pressed { -webkit-transform: translateY(2px) scale(0.97); transform: translateY(2px) scale(0.97); }
+.key.ok { box-shadow: inset 0 0 0 3px var(--accent); }
+.key.fail { box-shadow: inset 0 0 0 3px var(--coral); }
+
+/* Tonos de cada color: principal, profundo (sobre papel), símbolo sobre el
+   color, línea de capa (Filamento) y luz del LED (Placa). */
+.c-teal { --accent: #1D9E75; --deep: #16805F; --on: #FFFFFF; --layer: #1A8F6A; --led: #2BD49C; }
+.c-mint { --accent: #5DCAA5; --deep: #2F8F6F; --on: #0E3B2C; --layer: #52B894; --led: #7FF0C8; }
+.c-coral { --accent: #F0997B; --deep: #C9603F; --on: #4A1B0C; --layer: #DE8869; --led: #FFAE8F; }
+.c-amber { --accent: #EF9F27; --deep: #B8770F; --on: #412402; --layer: #D98F1F; --led: #FFB547; }
+.c-graphite { --accent: #6B6A64; --deep: #4A4945; --on: #FFFFFF; --layer: #605F5A; --led: #D8D6CE; }
+.c-blue { --accent: #1C3F6E; --deep: #1C3F6E; --on: #FFFFFF; --layer: #183760; --led: #5B9BEA; }
+
+/* Cianotipo: el plano de la marca. Activa, la tecla se revela en papel. */
+body.theme-cianotipo {
+  --bg: #0E1F38;
+  --panel: #18304F;
+  --line: rgba(239, 235, 228, 0.12);
+  --text: #EFEBE4;
+  --muted: rgba(239, 235, 228, 0.55);
+  --k-radius: 18px;
+  --k-border-w: 0;
+  --k-border: transparent;
+  --k-bg: #EFEBE4;
+  --k-shadow: inset 0 1px 0 #FFFFFF, inset 0 -4px 0 rgba(14, 31, 56, 0.16);
+  --k-off-style: solid;
+  --k-off-border: transparent;
+  --k-off-bg: #18304F;
+  --k-off-ink: rgba(239, 235, 228, 0.3);
+  --k-off-shadow: inset 0 1px 0 rgba(239, 235, 228, 0.07), inset 0 -4px 0 rgba(0, 0, 0, 0.18);
+  --k-empty: rgba(239, 235, 228, 0.1);
+}
+/* Tonos que dependen del color de cada tecla: se declaran en la tecla */
+body.theme-cianotipo .key {
+  --k-ink: var(--deep);
 }
 
-.key.empty { background: transparent; border: 1px dashed rgba(58, 58, 55, 0.5); }
-.key.empty::before { display: none; }
+/* Placa: una PCB. Activa, su LED se enciende con el color del botón. */
+body.theme-placa {
+  --bg: #123D2A;
+  --panel: #0E3222;
+  --line: rgba(201, 166, 70, 0.3);
+  --text: #EFEBE4;
+  --muted: rgba(239, 235, 228, 0.55);
+  --k-radius: 9px;
+  --k-border-w: 2px;
+  --k-border: #C9A646;
+  --k-bg: #0E3222;
+  --k-ink: #EFEBE4;
+  --k-shadow: none;
+  --k-off-style: solid;
+  --k-off-border: rgba(201, 166, 70, 0.28);
+  --k-off-bg: #0E3222;
+  --k-off-ink: rgba(239, 235, 228, 0.3);
+  --k-off-shadow: none;
+  --k-empty: rgba(201, 166, 70, 0.16);
+}
+body.theme-placa .key:not(.empty):after {
+  content: "";
+  position: absolute;
+  top: 11px;
+  right: 11px;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--led);
+  box-shadow: 0 0 10px var(--led);
+}
+body.theme-placa .key.idle:after { background: rgba(239, 235, 228, 0.12); box-shadow: none; }
 
-.key.pressed { -webkit-transform: scale(0.94); transform: scale(0.94); background: #2F2F2C; }
-.key.ok { box-shadow: inset 0 0 0 2px var(--accent, var(--teal)); }
-.key.fail { box-shadow: inset 0 0 0 2px var(--coral); }
+/* Filamento: piezas impresas en PLA mate, con las líneas de capa a la vista.
+   Apagada, solo queda el contorno de la pieza sin imprimir. */
+body.theme-filamento {
+  --bg: #2A2A28;
+  --panel: #33332F;
+  --line: #45453F;
+  --text: #EFEBE4;
+  --muted: #9A9992;
+  --k-radius: 16px;
+  --k-border-w: 0;
+  --k-border: transparent;
+  --k-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.14);
+  --k-off-style: dashed;
+  --k-off-border: #5F5E5A;
+  --k-off-bg: transparent;
+  --k-off-ink: #6B6A64;
+  --k-off-shadow: none;
+  --k-empty: rgba(239, 235, 228, 0.08);
+}
+/* Tonos que dependen del color de cada tecla: se declaran en la tecla */
+body.theme-filamento .key {
+  --k-bg: repeating-linear-gradient(0deg, var(--accent) 0, var(--accent) 3px, var(--layer) 3px, var(--layer) 4px);
+  --k-ink: var(--on);
+}
+/* Las apps se imprimen en PLA natural para que su icono se vea con sus colores */
+body.theme-filamento .key.has-image:not(.idle) {
+  background: repeating-linear-gradient(0deg, #EFEBE4 0, #EFEBE4 3px, #E2DDD3 3px, #E2DDD3 4px);
+}
+body.theme-filamento .key.idle { border-width: 2px; }
 
-.c-teal { --accent: var(--teal); }
-.c-mint { --accent: var(--mint); }
-.c-coral { --accent: var(--coral); }
-.c-amber { --accent: var(--amber); }
-.c-graphite { --accent: var(--graphite); }
-.c-blue { --accent: var(--blue); }
+/* Cuaderno: papel cuadriculado y teclas trazadas a tinta azul.
+   Apagada, la tecla se queda en boceto a lápiz. */
+body.theme-cuaderno {
+  --bg: #F4F2EC;
+  --panel: #FFFDF7;
+  --line: rgba(28, 63, 110, 0.2);
+  --text: #1C3F6E;
+  --muted: rgba(28, 63, 110, 0.6);
+  --toast: #FBE9E2;
+  --k-radius: 14px;
+  --k-border-w: 2.5px;
+  --k-border: #1C3F6E;
+  --k-bg: #FFFDF7;
+  --k-shadow: none;
+  --k-off-style: dashed;
+  --k-off-border: rgba(28, 63, 110, 0.35);
+  --k-off-bg: transparent;
+  --k-off-ink: rgba(28, 63, 110, 0.3);
+  --k-off-shadow: none;
+  --k-empty: rgba(28, 63, 110, 0.12);
+  background-image: linear-gradient(rgba(28, 63, 110, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(28, 63, 110, 0.07) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+/* Tonos que dependen del color de cada tecla: se declaran en la tecla */
+body.theme-cuaderno .key {
+  --k-ink: var(--deep);
+}
+/* Trazo a mano: cada tecla tiene las esquinas un poco distintas */
+body.theme-cuaderno .key:nth-child(4n + 1) { border-radius: 12px 17px 11px 16px; }
+body.theme-cuaderno .key:nth-child(4n + 2) { border-radius: 16px 11px 17px 12px; }
+body.theme-cuaderno .key:nth-child(4n + 3) { border-radius: 11px 16px 12px 17px; }
+body.theme-cuaderno .key:nth-child(4n) { border-radius: 17px 12px 16px 11px; }
+body.theme-cuaderno .c-graphite { --deep: #1C3F6E; }
 
 .notice {
   position: fixed;
@@ -203,7 +318,7 @@ body {
   max-width: 80%;
   padding: 12px 18px;
   border-radius: 12px;
-  background: #3A2620;
+  background: var(--toast);
   border: 1px solid var(--coral);
   color: var(--text);
   font-size: 14px;
@@ -221,31 +336,6 @@ body {
   font: inherit;
   font-size: 16px;
   font-weight: 600;
-}
-
-/* Modo día */
-body.theme-light {
-  --bg: #F2F1EC;
-  --panel: #FFFFFF;
-  --line: #DEDBD2;
-  --text: #2C2C2A;
-  --muted: #5F5E5A;
-}
-body.theme-light .key.pressed { background: #E8E6DF; }
-body.theme-light .toast { background: #FBE9E2; }
-body.theme-light .hud { border-color: rgba(29, 158, 117, 0.12); }
-
-/* Automático: sigue el modo claro u oscuro del iPad (iOS 13 o posterior) */
-@media (prefers-color-scheme: light) {
-  body.theme-auto {
-    --bg: #F2F1EC;
-    --panel: #FFFFFF;
-    --line: #DEDBD2;
-    --text: #2C2C2A;
-    --muted: #5F5E5A;
-  }
-  body.theme-auto .key.pressed { background: #E8E6DF; }
-  body.theme-auto .toast { background: #FBE9E2; }
 }
 
 /* Cambio de página al deslizar: la nueva entra desde el lado del gesto */

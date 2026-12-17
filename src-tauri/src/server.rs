@@ -5,7 +5,7 @@ Purpose:  Servidor HTTP y WebSocket de la red local. Sirve la web del iPad
           (incrustada en el binario) y recibe las pulsaciones de los botones.
           El iPad solo envía identificadores: la acción se busca siempre en
           la configuración del Mac y nunca se acepta desde la red.
-Version:  v0.0.5
+Version:  v0.0.7
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -302,11 +302,17 @@ async fn client(socket: WebSocket, state: Shared) {
         json!({ "type": "config", "config": state.config(), "boot": state.boot_id }).to_string()
     };
     let _ = out_tx.send(config_msg(&state));
+    let mut status = state.status.subscribe();
+    let status_msg = |status: &crate::status::Status| json!({ "type": "status", "status": status }).to_string();
+    let _ = out_tx.send(status_msg(&status.borrow_and_update()));
 
     loop {
         tokio::select! {
             Some(text) = out_rx.recv() => {
                 if sink.send(Message::Text(text.into())).await.is_err() { break; }
+            }
+            Ok(()) = status.changed() => {
+                let _ = out_tx.send(status_msg(&status.borrow_and_update()));
             }
             notice = notices.recv() => match notice {
                 Ok(Notice::ConfigChanged) => { let _ = out_tx.send(config_msg(&state)); }
@@ -359,6 +365,8 @@ fn handle(state: &Shared, text: &str, out_tx: &mpsc::UnboundedSender<String>) {
                 if let Err(e) = &result {
                     eprintln!("[klik] fallo en {page}/{button}: {e}");
                 }
+                // La pulsación puede abrir una app o pausar la música: se revisa ya.
+                state.status_kick.notify_one();
                 let _ = out_tx.send(
                     json!({
                         "type": "result",

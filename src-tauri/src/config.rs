@@ -166,8 +166,8 @@ pub struct Page {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Config {
     pub version: u32,
-    /// Tema de la botonera del iPad: "dark" (noche), "light" (día) o "auto".
-    #[serde(default = "default_theme")]
+    /// Tema de la botonera del iPad: cianotipo, placa, filamento o cuaderno.
+    #[serde(default = "default_theme", deserialize_with = "theme_or_default")]
     pub theme: String,
     pub columns: u32,
     pub rows: u32,
@@ -202,13 +202,33 @@ fn default_color() -> String {
     "teal".into()
 }
 
+/// Temas de la botonera del iPad.
+pub const THEMES: [&str; 4] = ["cianotipo", "placa", "filamento", "cuaderno"];
+
 /**
  * @brief  Tema por defecto de la botonera.
  *
- * @return String con el tema de noche ("dark").
+ * @return String con el tema «filamento».
  */
 fn default_theme() -> String {
-    "dark".into()
+    "filamento".into()
+}
+
+/**
+ * @brief  Lee el tema de la configuración y cambia los antiguos por el de serie.
+ *
+ * Hasta la v0.0.6 el tema era «dark», «light» o «auto»; esas configuraciones
+ * pasan a usar el tema por defecto en lugar de dar error al cargar.
+ *
+ * @param[in]  deserializer  Lector de serde.
+ * @return Result con el nombre del tema, o el error de lectura.
+ */
+fn theme_or_default<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let theme = String::deserialize(deserializer)?;
+    Ok(if THEMES.contains(&theme.as_str()) { theme } else { default_theme() })
 }
 
 /**
@@ -312,8 +332,8 @@ impl Config {
         if !(1..=8).contains(&self.columns) || !(1..=6).contains(&self.rows) {
             return Err("La cuadrícula debe tener entre 1 y 8 columnas y entre 1 y 6 filas".into());
         }
-        if !matches!(self.theme.as_str(), "dark" | "light" | "auto") {
-            return Err("El tema debe ser de día, de noche o automático".into());
+        if !THEMES.contains(&self.theme.as_str()) {
+            return Err("El tema debe ser Cianotipo, Placa, Filamento o Cuaderno".into());
         }
         if self.pages.is_empty() {
             return Err("Tiene que haber al menos una página".into());
@@ -471,6 +491,16 @@ mod tests {
         assert!(is_image_name("0123456789abcdef0123456789abcdef.png"));
         assert!(!is_image_name("../config.json"));
         assert!(!is_image_name("0123456789abcdef0123456789abcdef.jpg"));
+    }
+
+    #[test]
+    fn temas_antiguos_pasan_a_filamento() {
+        let json = r#"{"version":2,"theme":"light","columns":5,"rows":4,"pages":[{"id":"home","name":"Home","buttons":[]}]}"#;
+        let config: Config = serde_json::from_str(json).unwrap();
+        assert_eq!(config.theme, "filamento");
+        let json = json.replace("\"light\"", "\"placa\"");
+        let config: Config = serde_json::from_str(&json).unwrap();
+        assert_eq!(config.theme, "placa");
     }
 
     #[test]

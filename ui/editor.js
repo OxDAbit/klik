@@ -48,7 +48,7 @@ const DEFAULT_ACTION = {
   run_shortcut: () => ({ type: 'run_shortcut', name: '' }),
 };
 
-const state = { config: null, pageId: null, slot: null, saveTimer: null, justDragged: false, pageEdit: false, pendingImage: null };
+const state = { config: null, pageId: null, slot: null, saveTimer: null, justDragged: false, pageEdit: false, pendingImage: null, status: { open: [], playing: false } };
 /** Caché de iconos de aplicaciones: nombre → data URL (o null si no existe). */
 const appIcons = new Map();
 /** Caché de imágenes propias: archivo → data URL. */
@@ -185,7 +185,11 @@ function renderGrid() {
     const key = el('div', button ? 'key' : 'key empty');
     if (button) {
       paint(key, button.color);
-      key.append(iconFor(button), el('div', 'label', button.label));
+      key.classList.toggle('idle', isIdle(button));
+      const icon = iconFor(button);
+      if (icon.tagName === 'IMG') key.classList.add('has-image');
+      key.append(icon, el('div', 'label', button.label));
+      key.title = button.label;
       key.onpointerdown = (e) => startDrag(e, slot, key);
     } else {
       key.textContent = '＋';
@@ -235,7 +239,7 @@ function startDrag(e, from, key) {
       if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 5) return;
       ghost = key.cloneNode(true);
       ghost.classList.remove('selected');
-      ghost.classList.add('ghost');
+      ghost.classList.add('ghost', `pad-${state.config.theme || 'filamento'}`);
       ghost.style.width = `${rect.width}px`;
       ghost.style.height = `${rect.height}px`;
       document.body.append(ghost);
@@ -568,6 +572,32 @@ function closeInspector() {
 }
 
 /**
+ * @brief  Indica si un botón va apagado (app cerrada).
+ *
+ * Solo se apaga en los botones de app cuya app está cerrada en el Mac.
+ *
+ * @param[in]  button  {Object} Botón.
+ * @return {boolean} true si la app del botón está cerrada.
+ */
+function isIdle(button) {
+  if (button.action.type !== 'app') return false;
+  return !state.status.open.includes(button.action.name);
+}
+
+/**
+ * @brief  Guarda el estado del Mac y enciende o apaga los botones de app.
+ *
+ * @param[in]  status  {Object} Apps abiertas («open») y si suena música («playing»).
+ */
+function setStatus(status) {
+  state.status = status;
+  for (const key of document.querySelectorAll('#grid .key[data-slot]')) {
+    const button = buttonAt(Number(key.dataset.slot));
+    if (button) key.classList.toggle('idle', isIdle(button));
+  }
+}
+
+/**
  * @brief  Aplica a un botón de la cuadrícula su color de la paleta o libre.
  *
  * @param[in]  key    {HTMLElement} Botón de la cuadrícula.
@@ -575,7 +605,12 @@ function closeInspector() {
  */
 function paint(key, color) {
   if (color && color.startsWith('#')) {
-    key.style.setProperty('--accent', color);
+    // Color libre: sus tonos se calculan como en el iPad (pad.js, colorTones).
+    const rgb = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+    const mix = (to, amount) => `rgb(${rgb.map((c) => Math.round(c + (to - c) * amount)).join(', ')})`;
+    const light = (rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) / 1000 > 150;
+    const tones = { accent: color, deep: mix(0, 0.25), on: light ? mix(0, 0.7) : '#FFFFFF', layer: mix(0, 0.08), led: mix(255, 0.35) };
+    for (const [name, value] of Object.entries(tones)) key.style.setProperty(`--${name}`, value);
   } else {
     key.classList.add(`c-${color || 'teal'}`);
   }
@@ -970,13 +1005,28 @@ function setConnectOpen(open) {
 }
 
 /**
- * @brief  Abre o cierra el menú de ajustes de la botonera.
+ * @brief  Abre o cierra un menú del pie del lateral (Botonera o Plantillas).
  *
+ * Solo hay uno abierto a la vez: al abrir uno se cierra el otro.
+ *
+ * @param[in]  name  {string} «board» (Botonera) o «templates» (Plantillas).
  * @param[in]  open  {boolean} true para abrirlo.
  */
-function setBoardOpen(open) {
-  $('board-pop').classList.toggle('hidden', !open);
-  $('board-btn').setAttribute('aria-expanded', String(open));
+function setPopOpen(name, open) {
+  for (const pop of ['board', 'templates']) {
+    const show = open && pop === name;
+    if (pop !== name && !show && !open) continue;
+    $(`${pop}-pop`).classList.toggle('hidden', !show);
+    $(`${pop}-btn`).setAttribute('aria-expanded', String(show));
+  }
+}
+
+/**
+ * @brief  Cierra los menús del pie del lateral.
+ */
+function closePops() {
+  setPopOpen('board', false);
+  setPopOpen('templates', false);
 }
 
 /**
@@ -992,13 +1042,14 @@ async function regenerateConnection(question) {
 }
 
 /**
- * @brief  Marca el modo de la botonera elegido y lo aplica a la vista previa.
+ * @brief  Marca el tema de la botonera elegido y lo aplica a la vista previa.
  */
 function renderTheme() {
-  const theme = state.config.theme || 'dark';
+  const theme = state.config.theme || 'filamento';
   for (const b of $('theme').children) b.classList.toggle('active', b.dataset.theme === theme);
-  const light = theme === 'light' || (theme === 'auto' && matchMedia('(prefers-color-scheme: light)').matches);
-  $('grid').classList.toggle('pad-light', light);
+  for (const name of ['cianotipo', 'placa', 'filamento', 'cuaderno']) {
+    $('grid').classList.toggle(`pad-${name}`, name === theme);
+  }
 }
 
 /**
@@ -1024,8 +1075,10 @@ async function init() {
   await refreshConnection();
 
   listen('klik://clients', (event) => setClients(event.payload));
+  listen('klik://status', (event) => setStatus(event.payload));
+  invoke('app_status').then(setStatus).catch(() => {});
   // «Conectar iPad…» del menú de la barra de menús abre directamente la ventana de conexión.
-  listen('klik://open-connect', () => { setBoardOpen(false); setConnectOpen(true); });
+  listen('klik://open-connect', () => { closePops(); setConnectOpen(true); });
   // Al cambiar de perfil desde la barra de menús, se cargan sus páginas.
   listen('klik://config-reloaded', async () => {
     state.config = await invoke('get_config');
@@ -1044,17 +1097,23 @@ async function init() {
   $('edit-page').append(symbolSvg('pencil'));
   $('edit-page').onclick = () => { state.slot = null; state.pageEdit = true; render(); };
   $('board-icon').append(symbolSvg('sliders-horizontal'));
+  $('templates-icon').append(symbolSvg('layout-grid'));
   $('connect-close').append(symbolSvg('x'));
 
-  $('ipad-chip').onclick = () => { setBoardOpen(false); setConnectOpen(true); };
+  $('ipad-chip').onclick = () => { closePops(); setConnectOpen(true); };
   $('connect-close').onclick = () => setConnectOpen(false);
   $('connect-modal').onclick = (e) => { if (e.target === $('connect-modal')) setConnectOpen(false); };
   $('board-btn').onclick = (e) => {
     e.stopPropagation();
-    setBoardOpen($('board-pop').classList.contains('hidden'));
+    setPopOpen('board', $('board-pop').classList.contains('hidden'));
   };
   $('board-pop').onclick = (e) => e.stopPropagation();
-  document.addEventListener('click', () => setBoardOpen(false));
+  $('templates-btn').onclick = (e) => {
+    e.stopPropagation();
+    setPopOpen('templates', $('templates-pop').classList.contains('hidden'));
+  };
+  $('templates-pop').onclick = (e) => e.stopPropagation();
+  document.addEventListener('click', closePops);
   // Sin iPad conectado al abrir KLIK, se muestra directamente el QR.
   if (!$('ipad-chip').classList.contains('on')) setConnectOpen(true);
 
@@ -1064,7 +1123,6 @@ async function init() {
   for (const b of $('theme').children) {
     b.onclick = () => { state.config.theme = b.dataset.theme; renderTheme(); scheduleSave(); };
   }
-  matchMedia('(prefers-color-scheme: light)').addEventListener('change', renderTheme);
 
   $('add-page').onclick = () => {
     const page = { id: uid('p'), name: `Página ${state.config.pages.length + 1}`, buttons: [] };
@@ -1086,7 +1144,7 @@ async function init() {
     if (e.target.tagName === 'INPUT') return;
     if (e.key !== 'Escape') return;
     // Escape cierra primero lo que esté abierto encima y, si no hay nada, deselecciona.
-    if (!$('board-pop').classList.contains('hidden')) return setBoardOpen(false);
+    if (!$('board-pop').classList.contains('hidden') || !$('templates-pop').classList.contains('hidden')) return closePops();
     if (!$('connect-modal').classList.contains('hidden')) return setConnectOpen(false);
     closeInspector();
   });

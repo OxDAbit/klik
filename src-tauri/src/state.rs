@@ -6,7 +6,7 @@ Purpose:  Estado compartido entre la ventana del Mac y el servidor del iPad:
           avisos de cambios. El perfil público vive en la carpeta de KLIK;
           un perfil personal, en una carpeta elegida por el usuario (por
           ejemplo, dentro de un repositorio privado).
-Version:  v0.0.5
+Version:  v0.0.7
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -18,7 +18,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
 use tauri::{AppHandle, Emitter};
-use tokio::sync::broadcast;
+use crate::status::Status;
+use tokio::sync::{broadcast, watch, Notify};
 
 /// Aviso que el estado envía a cada iPad conectado.
 #[derive(Debug, Clone)]
@@ -53,6 +54,10 @@ pub struct AppState {
     active_client: AtomicU64,
     notices: broadcast::Sender<Notice>,
     token_path: PathBuf,
+    /// Apps abiertas y reproducción: lo último que se ha leído del Mac.
+    pub status: watch::Sender<Status>,
+    /// Pide revisar el estado ya, tras pulsar un botón.
+    pub status_kick: Notify,
 }
 
 /// Perfil en uso: de dónde se leen y dónde se guardan páginas e imágenes.
@@ -156,6 +161,8 @@ impl AppState {
             active_client: AtomicU64::new(0),
             notices,
             token_path,
+            status: watch::Sender::new(Status::default()),
+            status_kick: Notify::new(),
         })
     }
 
