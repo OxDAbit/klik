@@ -5,7 +5,7 @@ Purpose:  Vigila qué aplicaciones de los botones están abiertas y si Música
           o Spotify están sonando, y avisa al iPad y al editor cuando cambia.
           Con eso el iPad enciende el punto de actividad de cada botón y
           cambia el icono de Play / Pausa.
-Version:  v0.0.7
+Version:  v0.0.8
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  17/12/2026
 -------------------------------------------------------------------------------
@@ -31,6 +31,7 @@ const FORGET_EVERY: u32 = 40;
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct Status {
     /// Nombres de las apps de los botones (tal como están en la configuración) que están abiertas.
+    /// Un botón con web de respaldo cuenta como abierto si no está instalada ninguna de sus apps.
     pub open: BTreeSet<String>,
     /// true si Música o Spotify están reproduciendo.
     pub playing: bool,
@@ -85,20 +86,38 @@ pub async fn watch(state: Shared) {
     }
 }
 
+/// App de un botón: el nombre con el que se publica, las apps que lo abren y si tiene web de respaldo.
+#[derive(Debug, Clone)]
+struct AppButton {
+    name: String,
+    apps: Vec<String>,
+    web: bool,
+}
+
 /**
- * @brief  Nombres de las apps que abren los botones de la configuración.
+ * @brief  Apps que abren los botones de la configuración.
  *
  * @param[in]  state  Estado compartido de KLIK.
- * @return BTreeSet<String> con los nombres, sin repetir.
+ * @return Vec<AppButton> con una entrada por nombre, sin repetir.
  */
-fn app_names(state: &Shared) -> BTreeSet<String> {
+fn app_names(state: &Shared) -> Vec<AppButton> {
+    let mut seen = BTreeSet::new();
     state
         .config()
         .pages
         .iter()
         .flat_map(|p| &p.buttons)
         .filter_map(|b| match &b.action {
-            Action::App { name } if !name.trim().is_empty() => Some(name.clone()),
+            Action::App { name, alternatives, fallback_url }
+                if !name.trim().is_empty() && seen.insert(name.clone()) =>
+            {
+                let apps = std::iter::once(name)
+                    .chain(alternatives)
+                    .map(|n| n.trim().to_string())
+                    .filter(|n| !n.is_empty())
+                    .collect();
+                Some(AppButton { name: name.clone(), apps, web: !fallback_url.trim().is_empty() })
+            }
             _ => None,
         })
         .collect()
@@ -107,24 +126,31 @@ fn app_names(state: &Shared) -> BTreeSet<String> {
 /**
  * @brief  Lee qué apps están abiertas y si hay algo sonando.
  *
- * @param[in]      names    Apps de los botones.
+ * @param[in]      names    Apps de los botones, con sus alternativas.
  * @param[in,out]  bundles  Caché nombre → ruta real del .app (None si no existe).
  * @return Status con el estado actual.
  */
-fn read(names: &BTreeSet<String>, bundles: &mut HashMap<String, Option<String>>) -> Status {
+fn read(names: &[AppButton], bundles: &mut HashMap<String, Option<String>>) -> Status {
     let processes = running_executables();
     let mut open = BTreeSet::new();
-    for name in names {
-        let bundle = bundles.entry(name.clone()).or_insert_with(|| {
-            appicons::find_app(name)
-                .and_then(|p| std::fs::canonicalize(p).ok())
-                .map(|p| format!("{}/Contents/MacOS/", p.to_string_lossy()))
-        });
-        // Solo cuenta el ejecutable principal: los ayudantes en segundo plano no.
-        if let Some(prefix) = bundle {
-            if processes.iter().any(|p| p.starts_with(prefix.as_str())) {
-                open.insert(name.clone());
+    for button in names {
+        let mut installed = false;
+        let mut running = false;
+        for app in &button.apps {
+            let bundle = bundles.entry(app.clone()).or_insert_with(|| {
+                appicons::find_app(app)
+                    .and_then(|p| std::fs::canonicalize(p).ok())
+                    .map(|p| format!("{}/Contents/MacOS/", p.to_string_lossy()))
+            });
+            // Solo cuenta el ejecutable principal: los ayudantes en segundo plano no.
+            if let Some(prefix) = bundle {
+                installed = true;
+                running |= processes.iter().any(|p| p.starts_with(prefix.as_str()));
             }
+        }
+        // Sin ninguna app instalada, el botón abre la web: siempre activo, como los de URL.
+        if running || (!installed && button.web) {
+            open.insert(button.name.clone());
         }
     }
     let playing = PLAYERS.iter().any(|(player, exe)| {

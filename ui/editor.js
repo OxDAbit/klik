@@ -3,7 +3,7 @@
 Name:     ui/editor.js
 Purpose:  Lógica del editor de KLIK en el Mac: páginas, cuadrícula, botones
           y sus acciones, guardado automático y emparejamiento con QR.
-Version:  v0.0.7
+Version:  v0.0.8
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -305,7 +305,8 @@ function loadCached(cache, key, command, args, img) {
   }
   cache.set(key, null);
   invoke(command, args)
-    .then((url) => { cache.set(key, url); if (url) renderGrid(); })
+    // false: se ha buscado y no existe (null: se está buscando).
+    .then((url) => { cache.set(key, url || false); renderGrid(); })
     .catch(() => {});
 }
 
@@ -318,10 +319,18 @@ function loadCached(cache, key, command, args, img) {
 function iconFor(button) {
   const icon = button.icon || {};
   if (icon.kind === 'app' && button.action.type === 'app' && button.action.name) {
+    const { name, alternatives = [], fallback_url: web } = button.action;
+    const key = [name, ...alternatives].join('|');
+    // Sin ninguna de sus apps en el Mac, el botón abre la web: se ve un globo.
+    if (web && appIcons.has(key) && appIcons.get(key) === false) {
+      const glyph = el('div', 'glyph');
+      glyph.append(symbolSvg('globe'));
+      return glyph;
+    }
     const img = el('img', 'appicon');
     img.alt = '';
     img.draggable = false;
-    loadCached(appIcons, button.action.name, 'app_icon', { name: button.action.name }, img);
+    loadCached(appIcons, key, 'app_icon', { name, alt: alternatives }, img);
     return img;
   }
   if (icon.kind === 'image' && icon.file) {
@@ -581,6 +590,7 @@ function closeInspector() {
  */
 function isIdle(button) {
   if (button.action.type !== 'app') return false;
+  // El Mac publica el botón con su nombre principal, aunque lo abra una alternativa.
   return !state.status.open.includes(button.action.name);
 }
 
@@ -755,9 +765,23 @@ function renderActionFields(box, action, changed) {
       select('Función', 'command', SYSTEM);
       box.append(el('p', 'hint', 'Usa el atajo que tengas configurado en Ajustes del Sistema → Teclado → Funciones rápidas.'));
       break;
-    case 'app':
+    case 'app': {
       input('Nombre de la aplicación', 'name', 'Safari');
+      const wrap = el('label', '', 'Si no está, probar con');
+      const field = el('input');
+      field.value = (action.alternatives || []).join(', ');
+      field.placeholder = 'Codex';
+      field.oninput = (e) => {
+        action.alternatives = e.target.value.split(',').map((s) => s.trim()).filter(Boolean);
+        changed();
+      };
+      wrap.append(field);
+      box.append(wrap);
+      if (action.fallback_url === undefined) action.fallback_url = '';
+      input('Si no hay ninguna, abrir la web', 'fallback_url', 'https://chatgpt.com');
+      box.append(el('p', 'hint', 'Opcional. Separa las apps alternativas con comas; se prueban en orden.'));
       break;
+    }
     case 'url':
       input('Dirección', 'url', 'https://oxdabit.com');
       break;

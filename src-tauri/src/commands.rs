@@ -4,7 +4,7 @@ Name:     src-tauri/src/commands.rs
 Purpose:  Comandos que la ventana del Mac (el editor) invoca en el backend:
           leer y guardar la configuración, datos de conexión con QR, probar
           un botón y regenerar el token de emparejamiento.
-Version:  v0.0.7
+Version:  v0.0.8
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -132,11 +132,17 @@ pub fn regenerate_token(state: State<'_, Shared>) -> Result<(), String> {
  *
  * @param[in]  state  Estado compartido de KLIK.
  * @param[in]  name   Nombre de la aplicación.
+ * @param[in]  alt    Apps alternativas, en orden, por si no está la primera.
  * @return Option<String> con el icono como data URL PNG, o None si no se encuentra.
  */
 #[tauri::command]
-pub async fn app_icon(state: State<'_, Shared>, name: String) -> Result<Option<String>, String> {
-    let png = appicons::png(&state.app, &state.icons_dir, &name).await;
+pub async fn app_icon(
+    state: State<'_, Shared>,
+    name: String,
+    alt: Option<Vec<String>>,
+) -> Result<Option<String>, String> {
+    let names: Vec<String> = std::iter::once(name).chain(alt.unwrap_or_default()).take(6).collect();
+    let png = appicons::png_first(&state.app, &state.icons_dir, &names).await;
     Ok(png.map(|bytes| {
         format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes))
     }))

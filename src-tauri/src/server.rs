@@ -5,7 +5,7 @@ Purpose:  Servidor HTTP y WebSocket de la red local. Sirve la web del iPad
           (incrustada en el binario) y recibe las pulsaciones de los botones.
           El iPad solo envía identificadores: la acción se busca siempre en
           la configuración del Mac y nunca se acepta desde la red.
-Version:  v0.0.7
+Version:  v0.0.8
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -48,6 +48,9 @@ struct IconQuery {
     t: String,
     #[serde(default)]
     name: String,
+    /// Alternativas a la app, separadas por «|» (p. ej. Codex para ChatGPT).
+    #[serde(default)]
+    alt: String,
 }
 
 /// Parámetros de la petición de imagen propia.
@@ -207,7 +210,13 @@ async fn app_icon(
     if !state.token_matches(&query.t) {
         return (StatusCode::UNAUTHORIZED, "Token incorrecto").into_response();
     }
-    let Some(png) = appicons::png(&state.app, &state.icons_dir, &query.name).await else {
+    let names: Vec<String> = std::iter::once(query.name.as_str())
+        .chain(query.alt.split('|'))
+        .map(|n| n.trim().to_string())
+        .filter(|n| !n.is_empty())
+        .take(6)
+        .collect();
+    let Some(png) = appicons::png_first(&state.app, &state.icons_dir, &names).await else {
         return (StatusCode::NOT_FOUND, "No encontrado").into_response();
     };
     let etag = etag_of(&png);

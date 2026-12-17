@@ -5,12 +5,13 @@ Purpose:  Ejecuta en el Mac las acciones de los botones: atajos de teclado,
           texto, multimedia y volumen, abrir apps y URLs y lanzar scripts.
           La inyección de teclas va siempre por el hilo principal, que es
           lo que exige macOS para consultar la distribución del teclado.
-Version:  v0.0.3
+Version:  v0.0.8
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
 */
 
+use crate::appicons;
 use crate::config::Action;
 use enigo::{Direction, Enigo, Key, Keyboard, Settings};
 use std::process::{Command, Stdio};
@@ -47,7 +48,14 @@ pub async fn run(app: &AppHandle, action: &Action) -> Result<(), String> {
             })
             .await
         }
-        Action::App { name } => spawn("open", &["-a", name]),
+        Action::App { name, alternatives, fallback_url } => {
+            let names = std::iter::once(name).chain(alternatives).map(String::as_str);
+            match appicons::first_installed(names) {
+                Some((_, path)) => spawn("open", &["-a", &path]),
+                None if !fallback_url.trim().is_empty() => spawn("open", &[fallback_url.trim()]),
+                None => spawn("open", &["-a", name]),
+            }
+        }
         Action::Url { url } => spawn("open", &[url]),
         Action::Script { command } => spawn("/bin/sh", &["-c", command]),
         Action::RunShortcut { name } => run_apple_shortcut(name).await,

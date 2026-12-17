@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Versión 0.0.7" src="https://img.shields.io/badge/versi%C3%B3n-0.0.7-f3e5ab?style=flat-square&labelColor=1c3f6e">
+  <img alt="Versión 0.0.8" src="https://img.shields.io/badge/versi%C3%B3n-0.0.8-f3e5ab?style=flat-square&labelColor=1c3f6e">
   <img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-f3e5ab?style=flat-square&labelColor=1c3f6e">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-f3e5ab?style=flat-square&labelColor=1c3f6e&logo=tauri&logoColor=efebe4">
   <img alt="Rust" src="https://img.shields.io/badge/Rust-backend-f3e5ab?style=flat-square&labelColor=1c3f6e&logo=rust&logoColor=efebe4">
@@ -24,11 +24,15 @@ Básicamente el Mac se encarga de levantar una web por la red local, el iPad la 
 - Abrir una web
 - ...
 
+<p align="center">
+  <img src="assets/screenshots/ipad-filamento.png" alt="Botonera de KLIK en el iPad con la plantilla Filamento: multimedia, volumen, copiar y pegar, VS Code, Claude y ChatGPT" width="720">
+</p>
+
 ## Qué hace
 
 - **Atajos de teclado**: cualquier combinación (`cmd+shift+4`, `ctrl+alt+t`, `f5`…). En el editor basta con pulsarla.
 - **Multimedia y volumen**: play/pausa, pista siguiente y anterior, subir, bajar y silenciar.
-- **Abrir apps y webs**: por nombre de aplicación o por URL. Si el botón no lleva emoji, el iPad muestra el icono real de la app.
+- **Abrir apps y webs**: por nombre de aplicación o por URL, con el icono real de la app. Un botón de app puede probar otras apps si no está la primera y, si no hay ninguna, abrir una web (el de ChatGPT abre Codex o chatgpt.com).
 - **Texto y comandos**: escribe un texto o ejecuta un comando de shell.
 - **HomeKit y Atajos**: lanza cualquier atajo de la app Atajos. Para controlar un accesorio de HomeKit, crea un atajo con «Controlar Casa» y asígnalo a un botón.
 - **Páginas**: varias páginas de botones. En el iPad se pasa de una a otra deslizando el dedo en horizontal, o con botones que saltan a una página concreta.
@@ -38,6 +42,79 @@ Básicamente el Mac se encarga de levantar una web por la red local, el iPad la 
 - **Estado en vivo**: los botones de app se apagan cuando la app está cerrada, y Play / Pausa cambia de icono según suene la música en Música o Spotify.
 - **Un dispositivo a la vez**: al conectarse uno nuevo, el anterior se desconecta y puede recuperar la conexión con «Usar este iPad».
 - **Funciona en iPads antiguos**: la web del iPad está escrita en ES5 y va en Safari desde iOS 10.3.
+
+## Guía de uso
+
+### Uso
+
+Con KLIK instalado (ver [Instalación](#instalación)):
+
+1. En la «K» de la barra de menús, elige **Conectar iPad…**.
+2. Escanea el QR con la cámara del iPad (en la misma red wifi) y abre el enlace en Safari.
+3. En Safari, pulsa Compartir → «Añadir a pantalla de inicio» para usar KLIK a pantalla completa, como una app.
+4. La primera vez que uses un atajo, macOS pedirá permiso de **Accesibilidad** para KLIK (Ajustes del Sistema → Privacidad y seguridad → Accesibilidad). Al conectar el iPad, permite también las conexiones entrantes si macOS lo pregunta.
+5. Para crear o cambiar botones, elige **Abrir KLIK** en el menú de la barra de menús.
+
+<p align="center">
+  <img src="assets/screenshots/editor.png" alt="Editor de KLIK en el Mac: lista de páginas, vista previa de la botonera y botones Botonera y Plantillas en el lateral" width="896">
+</p>
+
+### Perfiles
+
+KLIK trae de serie un **perfil público**: una botonera de 5 × 4 con una página Home (multimedia, copiar y pegar, volumen, VS Code, Claude y ChatGPT) y una página Apps (Terminal, Safari, Finder y Música). En el iPad se pasa de una a otra deslizando el dedo.
+
+Puedes guardar tu propia botonera en un **perfil personal**, en cualquier carpeta (por ejemplo, dentro de un repositorio privado):
+
+1. En el menú de la «K» de la barra de menús, elige **Perfil → Elegir carpeta del perfil…**.
+2. Si la carpeta está vacía, KLIK guarda en ella tu configuración actual (`config.json` e `images/`).
+3. Desde entonces, lo que cambies en el editor se guarda en esa carpeta, lista para versionarla con git.
+4. **Perfil → Usar perfil público** vuelve a la botonera de serie sin borrar nada.
+
+La ruta del perfil se recuerda en `~/Library/Application Support/com.oxdabit.klik/settings.json`. El token de emparejamiento y la caché de iconos se quedan siempre en esa carpeta local, nunca en el perfil.
+
+El botón de **ChatGPT** abre la app de ChatGPT; si no está instalada, prueba con Codex y, si tampoco está, abre [chatgpt.com](https://chatgpt.com) en el navegador. Mientras no haya ninguna de las dos apps, el botón muestra un globo y está siempre activo, como los de webs. Cualquier botón de «Abrir aplicación» puede hacer lo mismo: en el editor, rellena **Si no está, probar con** (apps separadas por comas) y **Si no hay ninguna, abrir la web**.
+
+### Plantillas
+
+En el editor, el botón **Plantillas** del lateral (debajo de **Botonera**) cambia el aspecto de la botonera del iPad. El cambio se ve al momento en la vista previa del editor y en el iPad.
+
+| Plantilla | Botón activo | App cerrada |
+|---|---|---|
+| **Filamento** (de serie) | Pieza impresa en PLA del color del botón, con las líneas de capa a la vista. Las apps van en PLA natural para que su icono se vea con sus colores. | La misma pieza impresa en PLA gris, con el icono de la app en sus colores. |
+| **Cianotipo** | Tecla en papel sobre el azul de la marca, con el icono en el tono oscuro de su color. | La tecla se queda en el azul del fondo. |
+| **Placa** | Una PCB con borde dorado y un LED encendido del color del botón. | LED apagado y borde atenuado. |
+| **Cuaderno** | Tecla trazada a tinta azul sobre papel cuadriculado. | Boceto discontinuo a lápiz. |
+
+<table>
+  <tr>
+    <td align="center"><img src="assets/screenshots/ipad-filamento.png" alt="Plantilla Filamento en el iPad: teclas de colores con líneas de capa; VS Code en PLA natural y Claude cerrado en PLA gris" width="420"><br><sub>Filamento</sub></td>
+    <td align="center"><img src="assets/screenshots/ipad-cianotipo.png" alt="Plantilla Cianotipo en el iPad: teclas en papel sobre fondo azul; Claude cerrado se queda en azul" width="420"><br><sub>Cianotipo</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="assets/screenshots/ipad-placa.png" alt="Plantilla Placa en el iPad: teclas con borde dorado y LED sobre una PCB verde; Claude cerrado con el LED apagado" width="420"><br><sub>Placa</sub></td>
+    <td align="center"><img src="assets/screenshots/ipad-cuaderno.png" alt="Plantilla Cuaderno en el iPad: teclas a tinta azul sobre papel cuadriculado; Claude cerrado en boceto discontinuo" width="420"><br><sub>Cuaderno</sub></td>
+  </tr>
+</table>
+
+<sub>Botonera de serie con VS Code abierto, Claude cerrado y ChatGPT abriendo la web.</sub>
+
+- Los botones que no abren una app (multimedia, sistema, atajos, webs…) están siempre activos.
+- KLIK sabe qué apps están abiertas revisando el Mac cada segundo y medio, y justo después de cada pulsación.
+- Para saber si suena la música, KLIK pregunta a Música y Spotify, solo si ya están abiertas. La primera vez, macOS pide permiso de **Automatización**; sin él, Play / Pausa se queda siempre en play.
+- Las configuraciones de versiones anteriores (modo Noche, Día o Auto) se abren con Filamento.
+
+### En el iPad
+
+| Gesto | Qué hace |
+|---|---|
+| Tocar un botón | Ejecuta su acción en el Mac al levantar el dedo. El botón da un destello si ha ido bien y muestra el error si algo falla. |
+| Deslizar hacia la izquierda | Pasa a la página siguiente (de Home a Apps, y a las que añadas). |
+| Deslizar hacia la derecha | Vuelve a la página anterior. |
+
+- Las páginas siguen el orden del editor del Mac, así que el gesto funciona con cualquier número de páginas.
+- En la primera y en la última página la botonera hace un pequeño rebote para indicar que no hay más en esa dirección.
+- Si el dedo se desplaza mientras tocas un botón, la pulsación se cancela: así un deslizamiento que empieza encima de un botón no lo dispara.
+- Si el iPad tiene activado «Reducir movimiento», el cambio de página es instantáneo, sin animación.
 
 ## Cómo funciona
 
@@ -66,57 +143,13 @@ Básicamente el Mac se encarga de levantar una web por la red local, el iPad la 
 3. La app no está firmada con un certificado de Apple, así que la primera vez macOS avisará de que no puede comprobar el desarrollador. Haz clic derecho sobre KLIK → **Abrir** → **Abrir**. Si no aparece la opción, ve a Ajustes del Sistema → Privacidad y seguridad y pulsa **Abrir igualmente**.
 4. KLIK arranca sin ventana: aparece como una «K» en la barra de menús y se abrirá sola al iniciar sesión.
 
-## Uso
+**Al actualizar a una versión nueva**, macOS no traspasa el permiso de Accesibilidad: el interruptor de KLIK sigue encendido, pero los atajos y las teclas multimedia (Play / Pausa, volumen…) dejan de funcionar. Para arreglarlo:
 
-1. En la «K» de la barra de menús, elige **Conectar iPad…**.
-2. Escanea el QR con la cámara del iPad (en la misma red wifi) y abre el enlace en Safari.
-3. En Safari, pulsa Compartir → «Añadir a pantalla de inicio» para usar KLIK a pantalla completa, como una app.
-4. La primera vez que uses un atajo, macOS pedirá permiso de **Accesibilidad** para KLIK (Ajustes del Sistema → Privacidad y seguridad → Accesibilidad). Al conectar el iPad, permite también las conexiones entrantes si macOS lo pregunta.
-5. Para crear o cambiar botones, elige **Abrir KLIK** en el menú de la barra de menús.
+1. En Ajustes del Sistema → Privacidad y seguridad → Accesibilidad, selecciona KLIK y quítala con el botón **−**.
+2. Cierra KLIK desde la «K» de la barra de menús y vuelve a abrirla.
+3. Pulsa un atajo en el iPad y da de nuevo el permiso cuando macOS lo pida.
 
-### En el iPad
-
-| Gesto | Qué hace |
-|---|---|
-| Tocar un botón | Ejecuta su acción en el Mac al levantar el dedo. El botón da un destello si ha ido bien y muestra el error si algo falla. |
-| Deslizar hacia la izquierda | Pasa a la página siguiente (de Home a Apps, y a las que añadas). |
-| Deslizar hacia la derecha | Vuelve a la página anterior. |
-
-- Las páginas siguen el orden del editor del Mac, así que el gesto funciona con cualquier número de páginas.
-- En la primera y en la última página la botonera hace un pequeño rebote para indicar que no hay más en esa dirección.
-- Si el dedo se desplaza mientras tocas un botón, la pulsación se cancela: así un deslizamiento que empieza encima de un botón no lo dispara.
-- Si el iPad tiene activado «Reducir movimiento», el cambio de página es instantáneo, sin animación.
-
-### Plantillas
-
-En el editor, el botón **Plantillas** del lateral (debajo de **Botonera**) cambia el aspecto de la botonera del iPad. El cambio se ve al momento en la vista previa del editor y en el iPad.
-
-| Plantilla | Botón activo | App cerrada |
-|---|---|---|
-| **Filamento** (de serie) | Pieza impresa en PLA del color del botón, con las líneas de capa a la vista. Las apps van en PLA natural para que su icono se vea con sus colores. | Solo el contorno discontinuo y el icono apagado. |
-| **Cianotipo** | Tecla en papel sobre el azul de la marca, con el icono en el tono oscuro de su color. | La tecla se queda en el azul del fondo. |
-| **Placa** | Una PCB con borde dorado y un LED encendido del color del botón. | LED apagado y borde atenuado. |
-| **Cuaderno** | Tecla trazada a tinta azul sobre papel cuadriculado. | Boceto discontinuo a lápiz. |
-
-<table>
-  <tr>
-    <td align="center"><img src="assets/screenshots/plantilla-filamento.png" alt="Plantilla Filamento: teclas de colores con líneas de capa; VS Code abierto en PLA natural y Claude cerrado, solo con el contorno" width="420"><br><sub>Filamento</sub></td>
-    <td align="center"><img src="assets/screenshots/plantilla-cianotipo.png" alt="Plantilla Cianotipo: teclas en papel sobre fondo azul; Claude cerrado se queda en azul" width="420"><br><sub>Cianotipo</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="assets/screenshots/plantilla-placa.png" alt="Plantilla Placa: teclas con borde dorado y LED encendido sobre una PCB verde; Claude cerrado con el LED apagado" width="420"><br><sub>Placa</sub></td>
-    <td align="center"><img src="assets/screenshots/plantilla-cuaderno.png" alt="Plantilla Cuaderno: teclas a tinta azul sobre papel cuadriculado; Claude cerrado en boceto discontinuo" width="420"><br><sub>Cuaderno</sub></td>
-  </tr>
-</table>
-
-<sub>Botonera de serie, página Home, con VS Code abierto y Claude cerrado.</sub>
-
-- Los botones que no abren una app (multimedia, sistema, atajos, webs…) están siempre activos.
-- KLIK sabe qué apps están abiertas revisando el Mac cada segundo y medio, y justo después de cada pulsación.
-- Para saber si suena la música, KLIK pregunta a Música y Spotify, solo si ya están abiertas. La primera vez, macOS pide permiso de **Automatización**; sin él, Play / Pausa se queda siempre en play.
-- Las configuraciones de versiones anteriores (modo Noche, Día o Auto) se abren con Filamento.
-
-### Compilar desde el código
+## Compilar desde el código
 
 ```bash
 npm install
@@ -128,19 +161,6 @@ Para generar la app (`.app` y `.dmg` en `src-tauri/target/release/bundle/`):
 ```bash
 npm run build
 ```
-
-## Perfiles
-
-KLIK trae de serie un **perfil público**: una botonera de 5 × 4 con una página Home (multimedia, copiar y pegar, volumen, VS Code y Claude) y una página Apps (Terminal, Safari, Finder y Música). En el iPad se pasa de una a otra deslizando el dedo.
-
-Puedes guardar tu propia botonera en un **perfil personal**, en cualquier carpeta (por ejemplo, dentro de un repositorio privado):
-
-1. En el menú de la «K» de la barra de menús, elige **Perfil → Elegir carpeta del perfil…**.
-2. Si la carpeta está vacía, KLIK guarda en ella tu configuración actual (`config.json` e `images/`).
-3. Desde entonces, lo que cambies en el editor se guarda en esa carpeta, lista para versionarla con git.
-4. **Perfil → Usar perfil público** vuelve a la botonera de serie sin borrar nada.
-
-La ruta del perfil se recuerda en `~/Library/Application Support/com.oxdabit.klik/settings.json`. El token de emparejamiento y la caché de iconos se quedan siempre en esa carpeta local, nunca en el perfil.
 
 ## Licencia
 

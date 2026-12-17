@@ -3,7 +3,7 @@
 Name:     src-tauri/src/config.rs
 Purpose:  Modelo de datos de KLIK (páginas, botones y acciones) y su
           persistencia en disco como JSON dentro de la carpeta de la app.
-Version:  v0.0.7
+Version:  v0.0.8
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -28,8 +28,17 @@ pub enum Action {
     /// spotlight, screenshot_area, screenshot_area_clipboard, screenshot_full,
     /// screenshot_tool o mission_control.
     System { command: String },
-    /// Abre una aplicación por nombre, p. ej. "Safari".
-    App { name: String },
+    /// Abre una aplicación por nombre, p. ej. "Safari". Si no está instalada,
+    /// prueba las alternativas en orden y, si no hay ninguna, abre la web.
+    App {
+        name: String,
+        /// Otras apps que valen igual, p. ej. "Codex" para "ChatGPT".
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        alternatives: Vec<String>,
+        /// Web que se abre si no está ninguna de las apps.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        fallback_url: String,
+    },
     /// Abre una URL con el navegador predeterminado.
     Url { url: String },
     /// Ejecuta un comando de shell con /bin/sh -c.
@@ -258,7 +267,7 @@ impl Default for Config {
      * @brief  Configuración del perfil público, la que trae KLIK de serie.
      *
      * Cuadrícula de 5 × 4 con dos páginas: Home (multimedia, copiar y pegar,
-     * volumen, Claude y VS Code) y Apps (Terminal, Safari, Finder y Música).
+     * volumen, VS Code, Claude y ChatGPT) y Apps (Terminal, Safari, Finder y Música).
      * En el iPad se pasa de una a otra deslizando el dedo. Los perfiles
      * personales se cargan aparte, desde una carpeta elegida en el menú de
      * la barra de menús.
@@ -268,7 +277,7 @@ impl Default for Config {
     fn default() -> Self {
         let media = |c: &str| Action::Media { command: c.into() };
         let keys = |k: &str| Action::Shortcut { keys: k.into() };
-        let app = |n: &str| Action::App { name: n.into() };
+        let app = |n: &str| Action::App { name: n.into(), alternatives: vec![], fallback_url: String::new() };
         Config {
             version: 1,
             theme: default_theme(),
@@ -289,6 +298,18 @@ impl Default for Config {
                         button("b-paste", 9, "Pegar", "clipboard-paste", "teal", keys("cmd+v")),
                         button("b-vscode", 15, "VS Code", "", "teal", app("Visual Studio Code")),
                         button("b-claude", 16, "Claude", "", "coral", app("Claude")),
+                        button(
+                            "b-chatgpt",
+                            17,
+                            "ChatGPT",
+                            "",
+                            "teal",
+                            Action::App {
+                                name: "ChatGPT".into(),
+                                alternatives: vec!["Codex".into()],
+                                fallback_url: "https://chatgpt.com".into(),
+                            },
+                        ),
                     ],
                 },
                 Page {
@@ -501,6 +522,27 @@ mod tests {
         let json = json.replace("\"light\"", "\"placa\"");
         let config: Config = serde_json::from_str(&json).unwrap();
         assert_eq!(config.theme, "placa");
+    }
+
+    #[test]
+    fn apps_con_alternativas() {
+        // Las acciones antiguas, sin alternativas ni web, siguen leyéndose y se guardan igual.
+        let old = r#"{"type":"app","name":"Safari"}"#;
+        let action: Action = serde_json::from_str(old).unwrap();
+        assert_eq!(serde_json::to_string(&action).unwrap(), old);
+        // El perfil público trae ChatGPT al lado de Claude, con Codex y la web de respaldo.
+        let config = Config::default();
+        let chatgpt = config.find_button("inicio", "b-chatgpt").unwrap();
+        assert_eq!(chatgpt.slot, 17);
+        match &chatgpt.action {
+            Action::App { name, alternatives, fallback_url } => {
+                assert_eq!(name, "ChatGPT");
+                assert_eq!(alternatives, &vec!["Codex".to_string()]);
+                assert_eq!(fallback_url, "https://chatgpt.com");
+            }
+            other => panic!("acción inesperada: {other:?}"),
+        }
+        assert!(config.validate().is_ok());
     }
 
     #[test]

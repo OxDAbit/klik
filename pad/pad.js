@@ -5,7 +5,7 @@ Purpose:  Lógica de la botonera del iPad: se conecta al Mac por WebSocket,
           pinta las páginas de botones, envía cada pulsación y cambia de
           página al deslizar el dedo en horizontal. Escrito en
           ES5 para que funcione en Safari de iPads antiguos.
-Version:  v0.0.7
+Version:  v0.0.8
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -521,7 +521,9 @@ Created:  30/11/2026
     var icon = button.icon || {};
     var t = encodeURIComponent(token);
     if (icon.kind === 'app' && button.action && button.action.name) {
-      return '/appicon?t=' + t + '&name=' + encodeURIComponent(button.action.name);
+      var alt = (button.action.alternatives || []).join('|');
+      return '/appicon?t=' + t + '&name=' + encodeURIComponent(button.action.name) +
+        (alt ? '&alt=' + encodeURIComponent(alt) : '');
     }
     if (icon.kind === 'image' && icon.file) {
       return '/image?t=' + t + '&file=' + encodeURIComponent(icon.file);
@@ -564,6 +566,15 @@ Created:  30/11/2026
       img = document.createElement('img');
       img.className = icon.kind === 'app' ? 'appicon' : 'photo';
       img.alt = '';
+      if (icon.kind === 'app' && button.action.fallback_url) {
+        // Sin ninguna de sus apps en el Mac, el botón abre la web: se ve un globo.
+        img.onerror = function () {
+          var key = img.parentNode;
+          if (!key) { return; }
+          key.replaceChild(makeGlyph('globe'), img);
+          key.className = key.className.replace(' has-image', '');
+        };
+      }
       img.src = url;
       return img;
     }
@@ -574,7 +585,16 @@ Created:  30/11/2026
       img.src = 'oxdabit.png';
       return img;
     }
-    var name = symbolName(button);
+    return makeGlyph(symbolName(button));
+  }
+
+  /**
+   * @brief  Crea el símbolo de un botón.
+   *
+   * @param[in]  name  {string} Nombre del símbolo.
+   * @return {HTMLElement} Elemento del símbolo.
+   */
+  function makeGlyph(name) {
     var entry = KLIK_SYMBOLS[name] || KLIK_SYMBOLS.star;
     var glyph = document.createElement('div');
     glyph.className = 'glyph';

@@ -4,7 +4,7 @@ Name:     src-tauri/src/appicons.rs
 Purpose:  Obtiene el icono real de una aplicación del Mac (el mismo que
           muestra el Finder) como PNG de 256 px y lo guarda en caché, para
           los botones de «Abrir aplicación» que no llevan emoji.
-Version:  v0.0.7
+Version:  v0.0.8
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  01/12/2026
 -------------------------------------------------------------------------------
@@ -94,6 +94,38 @@ pub fn find_app(name: &str) -> Option<String> {
         .next()
         .map(str::to_string)
         .filter(|p| !p.is_empty())
+}
+
+/**
+ * @brief  Icono PNG de la primera app con icono de una lista.
+ *
+ * Para los botones con alternativas (ChatGPT o, si no está, Codex).
+ *
+ * @param[in]  app        Manejador de la app de Tauri.
+ * @param[in]  cache_dir  Carpeta donde se guardan los iconos ya dibujados.
+ * @param[in]  names      Nombres de las apps, en orden de preferencia.
+ * @return Option<Vec<u8>> con el PNG, o None si no está ninguna.
+ */
+pub async fn png_first(app: &AppHandle, cache_dir: &Path, names: &[String]) -> Option<Vec<u8>> {
+    for name in names {
+        if let Some(bytes) = png(app, cache_dir, name).await {
+            return Some(bytes);
+        }
+    }
+    None
+}
+
+/**
+ * @brief  Primera app instalada de una lista de nombres.
+ *
+ * @param[in]  names  Nombres de las apps, en orden de preferencia.
+ * @return Option<(String, String)> con el nombre y la ruta del .app, o None si no hay ninguna.
+ */
+pub fn first_installed<'a>(names: impl IntoIterator<Item = &'a str>) -> Option<(String, String)> {
+    names
+        .into_iter()
+        .filter(|n| !n.trim().is_empty())
+        .find_map(|n| find_app(n.trim()).map(|path| (n.trim().to_string(), path)))
 }
 
 /**

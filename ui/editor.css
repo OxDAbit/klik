@@ -2,7 +2,7 @@
 -------------------------------------------------------------------------------
 Name:     ui/editor.css
 Purpose:  Estilos del editor de KLIK en el Mac con la identidad de 0xDA bit.
-Version:  v0.0.7
+Version:  v0.0.8
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -501,11 +501,12 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
   --k-border-w: 0;
   --k-border: transparent;
   --k-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.14);
-  --k-off-style: dashed;
-  --k-off-border: #5F5E5A;
-  --k-off-bg: transparent;
-  --k-off-ink: #6B6A64;
-  --k-off-shadow: none;
+  /* App cerrada: la misma pieza, impresa en PLA gris */
+  --k-off-style: solid;
+  --k-off-border: transparent;
+  --k-off-bg: repeating-linear-gradient(0deg, #5F5E5A 0, #5F5E5A 3px, #555450 3px, #555450 4px);
+  --k-off-ink: #EFEBE4;
+  --k-off-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.18);
   --k-empty: rgba(239, 235, 228, 0.08);
 }
 /* Tonos que dependen del color de cada tecla: se declaran en la tecla */
@@ -517,7 +518,10 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
 .pad-filamento .key.has-image:not(.idle) {
   background: repeating-linear-gradient(0deg, #EFEBE4 0, #EFEBE4 3px, #E2DDD3 3px, #E2DDD3 4px);
 }
-.pad-filamento .key.idle { border-width: 2px; }
+/* El icono de la app cerrada conserva sus colores: está apagada, no desactivada */
+.pad-filamento .key.idle .appicon,
+.pad-filamento .key.idle .photo,
+.pad-filamento .key.idle .brand-logo { filter: none; opacity: 1; }
 
 /* Cuaderno: papel cuadriculado y teclas trazadas a tinta azul.
    Apagada, la tecla se queda en boceto a lápiz. */
