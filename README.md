@@ -85,19 +85,6 @@ En el editor, el botón **Plantillas** del lateral (debajo de **Botonera**) camb
 | **Placa** | Una PCB con borde dorado y un LED encendido del color del botón. | LED apagado y borde atenuado. |
 | **Cuaderno** | Tecla trazada a tinta azul sobre papel cuadriculado. | Boceto discontinuo a lápiz. |
 
-<table>
-  <tr>
-    <td align="center"><img src="assets/screenshots/ipad-filamento.png" alt="Plantilla Filamento en el iPad: teclas de colores con líneas de capa; VS Code en PLA natural y Claude cerrado en PLA gris" width="420"><br><sub>Filamento</sub></td>
-    <td align="center"><img src="assets/screenshots/ipad-cianotipo.png" alt="Plantilla Cianotipo en el iPad: teclas en papel sobre fondo azul; Claude cerrado se queda en azul" width="420"><br><sub>Cianotipo</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="assets/screenshots/ipad-placa.png" alt="Plantilla Placa en el iPad: teclas con borde dorado y LED sobre una PCB verde; Claude cerrado con el LED apagado" width="420"><br><sub>Placa</sub></td>
-    <td align="center"><img src="assets/screenshots/ipad-cuaderno.png" alt="Plantilla Cuaderno en el iPad: teclas a tinta azul sobre papel cuadriculado; Claude cerrado en boceto discontinuo" width="420"><br><sub>Cuaderno</sub></td>
-  </tr>
-</table>
-
-<sub>Botonera de serie con VS Code abierto, Claude cerrado y ChatGPT abriendo la web.</sub>
-
 - Los botones que no abren una app (multimedia, sistema, atajos, webs…) están siempre activos.
 - KLIK sabe qué apps están abiertas revisando el Mac cada segundo y medio, y justo después de cada pulsación.
 - Para saber si suena la música, KLIK pregunta a Música y Spotify, solo si ya están abiertas. La primera vez, macOS pide permiso de **Automatización**; sin él, Play / Pausa se queda siempre en play.
