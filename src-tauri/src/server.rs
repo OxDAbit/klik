@@ -5,7 +5,7 @@ Purpose:  Servidor HTTP y WebSocket de la red local. Sirve la web del iPad
           (incrustada en el binario) y recibe las pulsaciones de los botones.
           El iPad solo envía identificadores: la acción se busca siempre en
           la configuración del Mac y nunca se acepta desde la red.
-Version:  v0.0.8
+Version:  v0.1.0
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -109,6 +109,7 @@ pub async fn serve(listener: std::net::TcpListener, state: Shared) {
         .route("/manifest.webmanifest", get(manifest))
         .route("/appicon", get(app_icon))
         .route("/image", get(image))
+        .route("/nowart", get(now_art))
         .route("/{*path}", get(static_file))
         .with_state(state);
     if let Err(e) = axum::serve(listener, router).await {
@@ -233,6 +234,28 @@ async fn app_icon(
         return (StatusCode::NOT_MODIFIED, cache).into_response();
     }
     (cache, [(header::CONTENT_TYPE, "image/png")], png).into_response()
+}
+
+/**
+ * @brief  Sirve la carátula de la canción que suena en Música.
+ *
+ * El iPad la pide con la huella de la canción («k»), así que cada canción
+ * tiene su propia URL y se puede guardar en caché.
+ *
+ * @param[in]  query  Token de emparejamiento.
+ * @param[in]  state  Estado compartido de KLIK.
+ * @return Response con la imagen, o 404 si no hay carátula.
+ */
+async fn now_art(Query(query): Query<IconQuery>, State(state): State<Shared>) -> Response {
+    if !state.token_matches(&query.t) {
+        return (StatusCode::UNAUTHORIZED, "Token incorrecto").into_response();
+    }
+    let path = crate::widgets::art_path(&state.icons_dir.with_file_name("now-playing"));
+    let Ok(bytes) = tokio::fs::read(&path).await else {
+        return (StatusCode::NOT_FOUND, "No encontrado").into_response();
+    };
+    let kind = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) { "image/png" } else { "image/jpeg" };
+    ([(header::CONTENT_TYPE, kind), (header::CACHE_CONTROL, "max-age=3600")], bytes).into_response()
 }
 
 /**

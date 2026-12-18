@@ -5,7 +5,7 @@ Purpose:  Ejecuta en el Mac las acciones de los botones: atajos de teclado,
           texto, multimedia y volumen, abrir apps y URLs y lanzar scripts.
           La inyección de teclas va siempre por el hilo principal, que es
           lo que exige macOS para consultar la distribución del teclado.
-Version:  v0.0.8
+Version:  v0.1.0
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -60,6 +60,15 @@ pub async fn run(app: &AppHandle, action: &Action) -> Result<(), String> {
         Action::Script { command } => spawn("/bin/sh", &["-c", command]),
         Action::RunShortcut { name } => run_apple_shortcut(name).await,
         Action::Page { .. } => Ok(()),
+        // Tocar «Ahora suena» pausa o reanuda; el resto de widgets solo muestran
+        // información (el temporizador se maneja en el propio iPad).
+        Action::Widget { widget, .. } if widget == "now_playing" => {
+            on_main_thread(app, |enigo| {
+                enigo.key(Key::MediaPlayPause, Direction::Click).map_err(|e| e.to_string())
+            })
+            .await
+        }
+        Action::Widget { .. } => Ok(()),
     }
 }
 

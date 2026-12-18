@@ -2,7 +2,7 @@
 -------------------------------------------------------------------------------
 Name:     ui/editor.css
 Purpose:  Estilos del editor de KLIK en el Mac con la identidad de 0xDA bit.
-Version:  v0.0.8
+Version:  v0.1.0
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -642,3 +642,66 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
 }
 .themes .sample i { height: 16px; border-radius: 4px; background: var(--k-bg); box-shadow: var(--k-shadow); border: 1px solid var(--k-border); }
 .themes .sample i.off { background: var(--k-off-bg); border: 1px var(--k-off-style) var(--k-off-border); box-shadow: none; }
+
+[hidden] { display: none !important; }
+
+/* ---------------------------------------------------------------------------
+   Botones de varios tamaños: tirador en la esquina del botón elegido
+   --------------------------------------------------------------------------- */
+.resize-grip {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px 0 var(--k-radius) 0;
+  cursor: nwse-resize;
+  background:
+    linear-gradient(135deg, transparent 0 45%, var(--teal) 45% 55%, transparent 55% 65%, var(--teal) 65% 75%, transparent 75%);
+  opacity: 0.9;
+}
+.resize-grip:hover { background-color: rgba(29, 158, 117, 0.18); }
+body.is-resizing, body.is-resizing * { cursor: nwse-resize !important; }
+.key.refused { animation: klik-refused 0.4s ease; }
+@keyframes klik-refused {
+  20%, 60% { transform: translateX(-4px); }
+  40%, 80% { transform: translateX(4px); }
+}
+
+/* ---------------------------------------------------------------------------
+   Widgets: la misma pieza que en el iPad (pad/widgets.js), a la escala del editor
+   --------------------------------------------------------------------------- */
+.key.widget { padding: 8px 10px; }
+.wbody { display: flex; flex-direction: column; justify-content: center; align-items: center; width: 100%; height: 100%; min-width: 0; text-align: center; font-variant-numeric: tabular-nums; }
+.wmain { font-size: 22px; font-weight: 600; line-height: 1.05; }
+.big .wmain { font-size: 38px; }
+.wsub { font-size: 10px; opacity: 0.75; margin-top: 3px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.big .wsub { font-size: 12px; }
+.wicon svg { width: 22px; height: 22px; display: block; }
+.big .wicon svg { width: 32px; height: 32px; }
+.wrow { display: flex; align-items: center; gap: 5px; }
+.wbar { position: relative; width: 100%; height: 4px; border-radius: 2px; overflow: hidden; margin-top: 5px; }
+.wbar::before { content: ''; position: absolute; inset: 0; background: currentColor; opacity: 0.2; }
+.wbar i { position: absolute; top: 0; bottom: 0; left: 0; background: currentColor; border-radius: 2px; }
+.wtimes { display: flex; justify-content: space-between; width: 100%; font-size: 9px; opacity: 0.7; margin-top: 3px; }
+.wart { width: 40px; height: 40px; border-radius: 7px; object-fit: cover; flex-shrink: 0; }
+.wart-empty { display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.18); }
+.wart-empty svg { width: 20px; height: 20px; }
+.wnp-small { position: relative; }
+.wnp-small .wstate { position: absolute; right: -6px; bottom: -4px; }
+.wstate { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 10px; background: rgba(0, 0, 0, 0.28); color: #fff; }
+.wstate svg { width: 10px; height: 10px; }
+.wnp { display: flex; align-items: center; width: 100%; text-align: left; gap: 9px; }
+.wnp .wart { width: 56px; height: 56px; }
+.wnp-text { flex: 1; min-width: 0; }
+.wtitle { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wnp .wstate { width: 26px; height: 26px; border-radius: 13px; }
+.wsys { width: 100%; }
+.wstat { display: flex; align-items: center; margin-top: 3px; font-size: 10px; }
+.wstat:first-child { margin-top: 0; }
+.wsym svg { width: 12px; height: 12px; display: block; margin-right: 4px; }
+.wlabel { flex: 1; text-align: left; opacity: 0.8; }
+.wval { margin-left: auto; font-weight: 600; }
+.wsys .wbar { margin-top: 2px; height: 3px; }
+.big .wstat { font-size: 12px; margin-top: 6px; }
+.big .wsym svg { width: 15px; height: 15px; }

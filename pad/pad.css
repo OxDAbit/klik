@@ -4,7 +4,7 @@ Name:     pad/pad.css
 Purpose:  Estilos de la botonera del iPad y sus cuatro temas (Cianotipo,
           Placa, Filamento y Cuaderno), con la identidad de 0xDA bit.
           Compatible con Safari de iOS 10.3 en adelante.
-Version:  v0.0.8
+Version:  v0.1.0
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -152,6 +152,72 @@ body {
 .key .photo { width: 66px; height: 66px; border-radius: 16px; object-fit: cover; }
 /* Botones sin nombre: solo el icono. */
 .key .label { display: none; }
+
+/* ---------------------------------------------------------------------------
+   Widgets: fecha y hora, clima, ahora suena, sistema y temporizador.
+   Toman el color y el estilo de la tecla (cada plantilla a su manera) y
+   crecen con ella cuando ocupan varias casillas.
+   --------------------------------------------------------------------------- */
+.key.widget { padding: 14px 16px; }
+.wbody {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+  -webkit-justify-content: center;
+  justify-content: center;
+  -webkit-align-items: center;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.wmain { font-size: 34px; font-weight: 600; line-height: 1.05; letter-spacing: -0.5px; }
+.big .wmain { font-size: 60px; letter-spacing: -1px; }
+.wsub { font-size: 13px; opacity: 0.75; margin-top: 4px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.big .wsub { font-size: 17px; }
+.wicon svg { width: 34px; height: 34px; display: block; }
+.big .wicon svg { width: 52px; height: 52px; }
+.wrow { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+.wrow .wicon { margin-right: 8px; }
+.wbar { position: relative; width: 100%; height: 5px; border-radius: 3px; overflow: hidden; margin-top: 8px; }
+.wbar:before { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: currentColor; opacity: 0.2; }
+.wbar i { position: absolute; top: 0; bottom: 0; left: 0; background: currentColor; border-radius: 3px; }
+.wtimes { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; width: 100%; font-size: 12px; opacity: 0.7; margin-top: 4px; }
+
+/* Ahora suena: carátula con el estado encima (pequeño) o al lado del título (grande) */
+.wart { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; -webkit-flex-shrink: 0; flex-shrink: 0; }
+.wart-empty { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; background: rgba(0, 0, 0, 0.18); }
+.wart-empty svg { width: 30px; height: 30px; }
+.wnp-small { position: relative; }
+.wnp-small .wstate { position: absolute; right: -8px; bottom: -6px; }
+.wstate { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; width: 30px; height: 30px; border-radius: 15px; background: rgba(0, 0, 0, 0.28); color: #FFFFFF; }
+.wstate svg { width: 15px; height: 15px; }
+.wnp { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; width: 100%; text-align: left; }
+.wnp .wart { width: 88px; height: 88px; margin-right: 14px; }
+.wnp-text { -webkit-flex: 1; flex: 1; min-width: 0; }
+.wtitle { font-size: 19px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wnp .wsub { margin-top: 2px; }
+.wnp .wstate { margin-left: 10px; width: 40px; height: 40px; border-radius: 20px; }
+
+/* Sistema: una línea por dato, con su barra */
+.wsys { width: 100%; }
+.wstat { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin-top: 6px; font-size: 14px; }
+.wstat:first-child { margin-top: 0; }
+.wsym svg { width: 18px; height: 18px; display: block; margin-right: 6px; }
+.wlabel { -webkit-flex: 1; flex: 1; text-align: left; opacity: 0.8; }
+.wval { margin-left: auto; font-weight: 600; }
+.wsys .wbar { margin-top: 4px; height: 4px; }
+.big .wstat { font-size: 17px; margin-top: 10px; }
+.big .wsym svg { width: 22px; height: 22px; }
+
+/* Temporizador terminado: late hasta que se toca */
+.key.done { -webkit-animation: klik-done 1s ease-in-out infinite; animation: klik-done 1s ease-in-out infinite; }
+@-webkit-keyframes klik-done { 50% { opacity: 0.55; } }
+@keyframes klik-done { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .key.done { -webkit-animation: none; animation: none; opacity: 0.7; } }
 
 /* Al pulsar, la tecla se hunde */
 .key.pressed { -webkit-transform: translateY(2px) scale(0.97); transform: translateY(2px) scale(0.97); }

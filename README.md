@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Versión 0.0.8" src="https://img.shields.io/badge/versi%C3%B3n-0.0.8-f3e5ab?style=flat-square&labelColor=1c3f6e">
+  <img alt="Versión 0.1.0" src="https://img.shields.io/badge/versi%C3%B3n-0.1.0-f3e5ab?style=flat-square&labelColor=1c3f6e">
   <img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-f3e5ab?style=flat-square&labelColor=1c3f6e">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-f3e5ab?style=flat-square&labelColor=1c3f6e&logo=tauri&logoColor=efebe4">
   <img alt="Rust" src="https://img.shields.io/badge/Rust-backend-f3e5ab?style=flat-square&labelColor=1c3f6e&logo=rust&logoColor=efebe4">
@@ -37,8 +37,10 @@ Básicamente el Mac se encarga de levantar una web por la red local, el iPad la 
 - **HomeKit y Atajos**: lanza cualquier atajo de la app Atajos. Para controlar un accesorio de HomeKit, crea un atajo con «Controlar Casa» y asígnalo a un botón.
 - **Páginas**: varias páginas de botones. En el iPad se pasa de una a otra deslizando el dedo en horizontal, o con botones que saltan a una página concreta.
 - **Editor en el Mac**: cuadrícula configurable (hasta 8×6), colores de marca o uno libre, arrastrar y soltar, y botón para probar cada acción sin el iPad.
-- **Iconos al estilo macOS**: cada botón lleva un símbolo (129 iconos de [Lucide](https://lucide.dev) con buscador en castellano), el icono real de la app o una imagen propia.
+- **Iconos al estilo macOS**: cada botón lleva un símbolo (143 iconos de [Lucide](https://lucide.dev) con buscador en castellano), el icono real de la app o una imagen propia.
 - **Plantillas**: cuatro estilos para la botonera (Filamento, Cianotipo, Placa y Cuaderno). Cada una marca a su manera qué apps están abiertas.
+- **Widgets**: fecha y hora, clima, lo que suena en Música o Spotify, uso del Mac (CPU, memoria y batería) y temporizador.
+- **Botones de varios tamaños**: cualquier botón o widget puede ocupar varias casillas; en el editor se agranda arrastrando su esquina.
 - **Estado en vivo**: los botones de app se apagan cuando la app está cerrada, y Play / Pausa cambia de icono según suene la música en Música o Spotify.
 - **Un dispositivo a la vez**: al conectarse uno nuevo, el anterior se desconecta y puede recuperar la conexión con «Usar este iPad».
 - **Funciona en iPads antiguos**: la web del iPad está escrita en ES5 y va en Safari desde iOS 10.3.
@@ -85,16 +87,55 @@ En el editor, el botón **Plantillas** del lateral (debajo de **Botonera**) camb
 | **Placa** | Una PCB con borde dorado y un LED encendido del color del botón. | LED apagado y borde atenuado. |
 | **Cuaderno** | Tecla trazada a tinta azul sobre papel cuadriculado. | Boceto discontinuo a lápiz. |
 
+<table>
+  <tr>
+    <td align="center"><img src="assets/screenshots/plantilla-filamento.png" alt="Página de widgets con la plantilla Filamento: piezas de PLA de colores con las líneas de capa" width="420"><br><b>Filamento</b></td>
+    <td align="center"><img src="assets/screenshots/plantilla-cianotipo.png" alt="Página de widgets con la plantilla Cianotipo: teclas de papel sobre azul cianotipo" width="420"><br><b>Cianotipo</b></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="assets/screenshots/plantilla-placa.png" alt="Página de widgets con la plantilla Placa: PCB verde con borde dorado y LED de color" width="420"><br><b>Placa</b></td>
+    <td align="center"><img src="assets/screenshots/plantilla-cuaderno.png" alt="Página de widgets con la plantilla Cuaderno: teclas a tinta azul sobre papel cuadriculado" width="420"><br><b>Cuaderno</b></td>
+  </tr>
+</table>
+
 - Los botones que no abren una app (multimedia, sistema, atajos, webs…) están siempre activos.
 - KLIK sabe qué apps están abiertas revisando el Mac cada segundo y medio, y justo después de cada pulsación.
 - Para saber si suena la música, KLIK pregunta a Música y Spotify, solo si ya están abiertas. La primera vez, macOS pide permiso de **Automatización**; sin él, Play / Pausa se queda siempre en play.
 - Las configuraciones de versiones anteriores (modo Noche, Día o Auto) se abren con Filamento.
+
+### Widgets
+
+Un widget es un botón que muestra información en lugar de un icono. En el editor, elige **Widget** en **Acción** y luego cuál:
+
+| Widget | Qué muestra | Al tocarlo |
+|---|---|---|
+| **Fecha y hora** | La hora y la fecha del iPad. Más ancho, la fecha sale completa. | Nada. |
+| **Clima** | Temperatura, cielo, máxima y mínima de donde está el Mac. | Nada. |
+| **Ahora suena** | Carátula y progreso de lo que suena en Música o Spotify; con 2 × 2 o más, también título, artista y tiempos. | Pausa o reanuda. |
+| **Sistema del Mac** | Uso de CPU, memoria y batería, cada uno con su barra. | Nada. |
+| **Temporizador** | Cuenta atrás de los minutos que elijas (de 1 a 600). | Empieza o pausa; al acabar, el botón late hasta que lo tocas y vuelve al principio. |
+
+- El clima sale de [Open-Meteo](https://open-meteo.com), un servicio gratuito sin cuenta. KLIK le envía solo la posición redondeada a unos 1 km y la consulta cada 15 minutos.
+- La primera vez que uses el widget de clima, macOS pide permiso de **Localización** para KLIK. Sin él, el widget lo indica en lugar de la temperatura.
+- «Ahora suena» usa el mismo permiso de **Automatización** que Play / Pausa.
+- KLIK solo lee lo que necesitan los widgets que tienes en la botonera: sin widget de clima no pide la ubicación.
+
+### Botones grandes
+
+Cualquier botón o widget puede ocupar varias casillas, por ejemplo un reloj de 2 × 1 o «Ahora suena» de 2 × 2:
+
+1. En el editor, haz clic en el botón para elegirlo.
+2. Arrastra el tirador de su esquina inferior derecha. El botón crece casilla a casilla mientras haya hueco libre; no se monta sobre otros botones ni se sale de la cuadrícula.
+3. Para encogerlo, arrastra el tirador hacia dentro. Escape deshace el cambio mientras arrastras.
+
+Al mover un botón grande, solo se suelta donde cabe entero. Si reduces la cuadrícula, los botones grandes se recortan para no salirse.
 
 ### En el iPad
 
 | Gesto | Qué hace |
 |---|---|
 | Tocar un botón | Ejecuta su acción en el Mac al levantar el dedo. El botón da un destello si ha ido bien y muestra el error si algo falla. |
+| Tocar un widget | «Ahora suena» pausa o reanuda; el temporizador empieza o se pausa. El resto solo muestran información. |
 | Deslizar hacia la izquierda | Pasa a la página siguiente (de Home a Apps, y a las que añadas). |
 | Deslizar hacia la derecha | Vuelve a la página anterior. |
 
@@ -116,6 +157,7 @@ En el editor, el botón **Plantillas** del lateral (debajo de **Botonera**) camb
 - El iPad se empareja escaneando el QR del editor, que lleva un token aleatorio de 128 bits. Sin token no hay conexión. Con el iPad conectado, el QR se oculta y queda un botón para regenerar la conexión, que crea un token nuevo y desconecta el iPad.
 - El iPad solo envía qué botón se ha pulsado; la acción se busca siempre en la configuración del Mac, nunca se acepta desde la red.
 - La configuración se guarda en `~/Library/Application Support/com.oxdabit.klik/config.json`.
+- Los datos de los widgets (lo que suena, el uso del Mac y el clima) viajan al iPad por el mismo WebSocket que el estado de las apps. La hora y el temporizador se calculan en el propio iPad.
 
 ## Requisitos
 
@@ -148,6 +190,14 @@ Para generar la app (`.app` y `.dmg` en `src-tauri/target/release/bundle/`):
 ```bash
 npm run build
 ```
+
+Sin más, la app se firma sin identidad (_ad hoc_): cada compilación cuenta para macOS como una app nueva y hay que volver a dar el permiso de Accesibilidad (ver [Instalación](#instalación)). Para que el permiso se conserve entre versiones, fírmala con una identidad de firma de código de tu llavero, siempre la misma:
+
+```bash
+APPLE_SIGNING_IDENTITY="Nombre de tu certificado" npm run build
+```
+
+Sirve un certificado «Apple Development» de una cuenta de desarrollador (gratuita o de pago) o, si no tienes ninguno, uno propio: créalo en **Acceso a Llaveros → Asistente para certificados → Crear un certificado…** con tipo de identidad «Raíz autofirmada» y tipo de certificado «Firma de código». `security find-identity -p codesigning` lista las que tienes. Tras la primera compilación con la identidad hay que dar el permiso una última vez.
 
 ## Licencia
 

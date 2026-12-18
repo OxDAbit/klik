@@ -3,7 +3,7 @@
 Name:     src-tauri/src/config.rs
 Purpose:  Modelo de datos de KLIK (páginas, botones y acciones) y su
           persistencia en disco como JSON dentro de la carpeta de la app.
-Version:  v0.0.8
+Version:  v0.1.0
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -47,6 +47,46 @@ pub enum Action {
     RunShortcut { name: String },
     /// Cambia de página en el iPad (no se ejecuta en el Mac).
     Page { page_id: String },
+    /// Widget que muestra información en lugar de un icono: clock (fecha y
+    /// hora), weather (clima), now_playing (ahora suena), system (CPU,
+    /// memoria y batería del Mac) o timer (temporizador de «minutes» minutos).
+    Widget {
+        widget: String,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        minutes: u32,
+    },
+}
+
+/// Widgets disponibles.
+pub const WIDGETS: [&str; 5] = ["clock", "weather", "now_playing", "system", "timer"];
+
+/**
+ * @brief  Indica si un número es cero, para no guardar los valores por defecto.
+ *
+ * @param[in]  n  Número.
+ * @return true si es cero.
+ */
+fn is_zero(n: &u32) -> bool {
+    *n == 0
+}
+
+/**
+ * @brief  Indica si un tamaño es el normal (una casilla), para no guardarlo.
+ *
+ * @param[in]  n  Casillas que ocupa el botón en una dirección.
+ * @return true si es 1.
+ */
+fn is_one(n: &u32) -> bool {
+    *n == 1
+}
+
+/**
+ * @brief  Tamaño por defecto de un botón: una casilla.
+ *
+ * @return 1.
+ */
+fn one() -> u32 {
+    1
 }
 
 /// Icono de un botón.
@@ -122,6 +162,10 @@ struct RawButton {
     #[serde(default = "default_color")]
     color: String,
     action: Action,
+    #[serde(default = "one")]
+    w: u32,
+    #[serde(default = "one")]
+    h: u32,
 }
 
 impl From<RawButton> for Button {
@@ -142,7 +186,16 @@ impl From<RawButton> for Button {
             Some(IconCompat::Legacy(emoji)) => Icon::Symbol { name: symbol_for_emoji(&emoji) },
             None => Icon::default(),
         };
-        Button { id: raw.id, slot: raw.slot, label: raw.label, icon, color: raw.color, action: raw.action }
+        Button {
+            id: raw.id,
+            slot: raw.slot,
+            label: raw.label,
+            icon,
+            color: raw.color,
+            action: raw.action,
+            w: raw.w,
+            h: raw.h,
+        }
     }
 }
 
@@ -160,6 +213,31 @@ pub struct Button {
     #[serde(default = "default_color")]
     pub color: String,
     pub action: Action,
+    /// Casillas que ocupa a lo ancho (1 si es un botón normal).
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    pub w: u32,
+    /// Casillas que ocupa a lo alto (1 si es un botón normal).
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    pub h: u32,
+}
+
+impl Button {
+    /**
+     * @brief  Casillas que ocupa el botón en una cuadrícula concreta.
+     *
+     * El tamaño se recorta para que no se salga por la derecha ni por abajo
+     * (p. ej. si se reduce la cuadrícula después de agrandar un botón).
+     *
+     * @param[in]  columns  Columnas de la cuadrícula.
+     * @param[in]  rows     Filas de la cuadrícula.
+     * @return Vec<u32> con los números de casilla, empezando por la suya.
+     */
+    pub fn cells(&self, columns: u32, rows: u32) -> Vec<u32> {
+        let (col, row) = (self.slot % columns, self.slot / columns);
+        let w = self.w.clamp(1, columns - col);
+        let h = self.h.clamp(1, rows.saturating_sub(row).max(1));
+        (row..row + h).flat_map(|r| (col..col + w).map(move |c| r * columns + c)).collect()
+    }
 }
 
 /// Página de botones.
@@ -259,6 +337,8 @@ fn button(id: &str, slot: u32, label: &str, symbol: &str, color: &str, action: A
         icon: if symbol.is_empty() { Icon::App } else { Icon::Symbol { name: symbol.into() } },
         color: color.into(),
         action,
+        w: 1,
+        h: 1,
     }
 }
 
@@ -364,18 +444,32 @@ impl Config {
             if page.id.trim().is_empty() || page.name.trim().is_empty() {
                 return Err("Todas las páginas necesitan identificador y nombre".into());
             }
+            let mut taken = std::collections::HashSet::new();
             for b in &page.buttons {
                 if b.slot >= slots {
                     return Err(format!("El botón «{}» queda fuera de la cuadrícula", b.label));
                 }
+                if !(1..=8).contains(&b.w) || !(1..=6).contains(&b.h) {
+                    return Err(format!("El tamaño del botón «{}» no es válido", b.label));
+                }
+                if b.cells(self.columns, self.rows).into_iter().any(|cell| !taken.insert(cell)) {
+                    return Err(format!("El botón «{}» se monta sobre otro", b.label));
+                }
+                if let Action::Widget { widget, minutes } = &b.action {
+                    if !WIDGETS.contains(&widget.as_str()) {
+                        return Err(format!("El widget del botón «{}» no existe", b.label));
+                    }
+                    if widget == "timer" && !(1..=600).contains(minutes) {
+                        return Err("El temporizador debe durar entre 1 y 600 minutos".into());
+                    }
+                }
                 if !is_color(&b.color) {
                     return Err(format!("El color del botón «{}» no es válido", b.label));
                 }
-                if let Icon::Image { file } = &b.icon {
-                    if !is_image_name(file) {
+                if let Icon::Image { file } = &b.icon
+                    && !is_image_name(file) {
                         return Err(format!("La imagen del botón «{}» no es válida", b.label));
                     }
-                }
             }
         }
         Ok(())
@@ -522,6 +616,43 @@ mod tests {
         let json = json.replace("\"light\"", "\"placa\"");
         let config: Config = serde_json::from_str(&json).unwrap();
         assert_eq!(config.theme, "placa");
+    }
+
+    #[test]
+    fn botones_de_varios_tamanos() {
+        let json = r#"{"version":2,"columns":5,"rows":4,"pages":[{"id":"p","name":"P","buttons":[
+            {"id":"a","slot":3,"label":"Hora","icon":{"kind":"symbol","name":"clock"},"color":"teal","action":{"type":"widget","widget":"clock"},"w":2,"h":2},
+            {"id":"b","slot":0,"label":"Play","icon":{"kind":"symbol","name":"play"},"color":"teal","action":{"type":"media","command":"play_pause"}}
+        ]}]}"#;
+        let mut config: Config = serde_json::from_str(json).unwrap();
+        assert!(config.validate().is_ok());
+        assert_eq!(config.pages[0].buttons[0].cells(5, 4), vec![3, 4, 8, 9]);
+        // Un botón de 1×1 no guarda su tamaño: los archivos antiguos no cambian.
+        let saved = serde_json::to_string(&config.pages[0].buttons[1]).unwrap();
+        assert!(!saved.contains("\"w\"") && !saved.contains("\"h\""));
+        // Si la cuadrícula encoge, el tamaño se recorta en lugar de salirse.
+        assert_eq!(config.pages[0].buttons[0].cells(4, 4), vec![3, 7]);
+        // Montarse sobre otro botón no se admite.
+        config.pages[0].buttons[1].slot = 9;
+        assert!(config.validate().unwrap_err().contains("se monta sobre otro"));
+        config.pages[0].buttons[1].slot = 2;
+        config.pages[0].buttons[1].w = 9;
+        assert!(config.validate().is_err());
+    }
+
+    #[test]
+    fn widgets_validos() {
+        let widget = |w: &str, minutes: u32| Action::Widget { widget: w.into(), minutes };
+        let mut config = Config::default();
+        config.pages[0].buttons = vec![button("t", 0, "T", "timer", "teal", widget("timer", 25))];
+        assert!(config.validate().is_ok());
+        config.pages[0].buttons[0].action = widget("timer", 0);
+        assert!(config.validate().is_err());
+        config.pages[0].buttons[0].action = widget("radar", 0);
+        assert!(config.validate().is_err());
+        // Sin minutos, el JSON del widget queda limpio.
+        let json = serde_json::to_string(&widget("clock", 0)).unwrap();
+        assert_eq!(json, r#"{"type":"widget","widget":"clock"}"#);
     }
 
     #[test]

@@ -3,7 +3,7 @@
 Name:     ui/editor.js
 Purpose:  Lógica del editor de KLIK en el Mac: páginas, cuadrícula, botones
           y sus acciones, guardado automático y emparejamiento con QR.
-Version:  v0.0.8
+Version:  v0.1.0
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -28,6 +28,14 @@ const MEDIA = {
   volume_down: 'Bajar volumen',
   mute: 'Silenciar',
 };
+/** Explicación de cada widget bajo su selector. */
+const WIDGET_HINTS = {
+  clock: 'La hora y la fecha del iPad. Más ancho, la fecha sale completa.',
+  weather: 'Clima de donde está el Mac, de Open-Meteo. La primera vez macOS pide permiso de Localización.',
+  now_playing: 'Lo que suena en Música o Spotify. Al tocarlo, pausa o reanuda. Hazlo de 2×2 para ver título y artista.',
+  system: 'Uso de CPU, memoria y batería del Mac. Más grande, cada dato lleva su nombre.',
+  timer: 'Toca para empezar o pausar; al acabar, el botón late hasta que lo tocas.',
+};
 const SYSTEM = {
   spotlight: 'Spotlight',
   screenshot_area: 'Captura de una zona (archivo)',
@@ -46,6 +54,7 @@ const DEFAULT_ACTION = {
   script: () => ({ type: 'script', command: '' }),
   page: () => ({ type: 'page', page_id: state.config.pages[0].id }),
   run_shortcut: () => ({ type: 'run_shortcut', name: '' }),
+  widget: () => ({ type: 'widget', widget: 'clock' }),
 };
 
 const state = { config: null, pageId: null, slot: null, saveTimer: null, justDragged: false, pageEdit: false, pendingImage: null, status: { open: [], playing: false } };
@@ -97,6 +106,54 @@ function currentPage() {
  */
 function buttonAt(slot) {
   return currentPage().buttons.find((b) => b.slot === slot);
+}
+
+/**
+ * @brief  Casillas que ocupa un botón, recortado a la cuadrícula (como cells() en Rust).
+ *
+ * @param[in]  button  {Object} Botón (usa slot, w y h).
+ * @param[in]  slot    {number} Casilla de arriba a la izquierda; por defecto la del botón.
+ * @param[in]  w       {number} Ancho en casillas; por defecto el del botón.
+ * @param[in]  h       {number} Alto en casillas; por defecto el del botón.
+ * @return {number[]} Casillas ocupadas.
+ */
+function cellsOf(button, slot = button.slot, w = button.w || 1, h = button.h || 1) {
+  const { columns, rows } = state.config;
+  const col = slot % columns;
+  const row = Math.floor(slot / columns);
+  w = Math.max(1, Math.min(w, columns - col));
+  h = Math.max(1, Math.min(h, rows - row));
+  const cells = [];
+  for (let r = row; r < row + h; r++) for (let c = col; c < col + w; c++) cells.push(r * columns + c);
+  return cells;
+}
+
+/**
+ * @brief  Comprueba si un botón cabe en una posición y tamaño sin pisar a otros.
+ *
+ * @param[in]  button  {Object} Botón que se coloca.
+ * @param[in]  slot    {number} Casilla de arriba a la izquierda.
+ * @param[in]  w       {number} Ancho en casillas.
+ * @param[in]  h       {number} Alto en casillas.
+ * @param[in]  ignore  {Object[]} Otros botones que no cuentan (p. ej. el del intercambio).
+ * @return {boolean} true si cabe entero dentro de la cuadrícula y sin solaparse.
+ */
+function fits(button, slot, w, h, ignore = []) {
+  const { columns, rows } = state.config;
+  if (slot % columns + w > columns || Math.floor(slot / columns) + h > rows) return false;
+  const wanted = new Set(cellsOf(button, slot, w, h));
+  return currentPage().buttons.every((b) =>
+    b === button || ignore.includes(b) || cellsOf(b).every((c) => !wanted.has(c)));
+}
+
+/**
+ * @brief  Botón que ocupa una casilla, sea la suya o una que cubre por su tamaño.
+ *
+ * @param[in]  slot  {number} Casilla.
+ * @return {Object|undefined} Botón que la ocupa.
+ */
+function buttonCovering(slot) {
+  return currentPage().buttons.find((b) => cellsOf(b).includes(slot));
 }
 
 /**
@@ -182,17 +239,39 @@ function renderGrid() {
 
   for (let slot = 0; slot < columns * rows; slot++) {
     const button = buttonAt(slot);
+    // Las casillas que tapa un botón grande no se pintan.
+    if (!button && buttonCovering(slot)) continue;
     const key = el('div', button ? 'key' : 'key empty');
     if (button) {
       paint(key, button.color);
-      key.classList.toggle('idle', isIdle(button));
-      const icon = iconFor(button);
-      if (icon.tagName === 'IMG') key.classList.add('has-image');
-      key.append(icon, el('div', 'label', button.label));
+      const cells = cellsOf(button);
+      const w = cells.length > 1 ? cells[cells.length - 1] % columns - slot % columns + 1 : 1;
+      const h = cells.length / w;
+      key.style.gridColumn = `${slot % columns + 1} / span ${w}`;
+      key.style.gridRow = `${Math.floor(slot / columns) + 1} / span ${h}`;
+      if (w > 1 || h > 1) key.classList.add('big');
+      if (button.action.type === 'widget') {
+        key.classList.add('widget', `w-${button.action.widget}`);
+        key.append(el('div', 'wbody'));
+        drawWidget(key, button);
+      } else {
+        key.classList.toggle('idle', isIdle(button));
+        const icon = iconFor(button);
+        if (icon.tagName === 'IMG') key.classList.add('has-image');
+        key.append(icon, el('div', 'label', button.label));
+      }
       key.title = button.label;
       key.onpointerdown = (e) => startDrag(e, slot, key);
+      if (slot === state.slot) {
+        const grip = el('div', 'resize-grip');
+        grip.title = 'Arrastra para cambiar el tamaño';
+        grip.onpointerdown = (e) => startResize(e, button, key);
+        key.append(grip);
+      }
     } else {
       key.textContent = '＋';
+      key.style.gridColumn = `${slot % columns + 1}`;
+      key.style.gridRow = `${Math.floor(slot / columns) + 1}`;
     }
     key.dataset.slot = String(slot);
     if (slot === state.slot) key.classList.add('selected');
@@ -521,12 +600,135 @@ function selectSlot(slot) {
 function moveButton(from, to) {
   if (from === to) return;
   const a = buttonAt(from);
-  const b = buttonAt(to);
-  if (a) a.slot = to;
-  if (b) b.slot = from;
+  if (!a) return;
+  const b = buttonCovering(to);
+  if (b === a) return;
+  const aw = a.w || 1;
+  const ah = a.h || 1;
+  if (b && b.slot === to) {
+    // Intercambio: cada uno ocupa el sitio del otro, si caben con su tamaño.
+    const others = [a, b];
+    if (!fits(a, to, aw, ah, others) || !fits(b, from, b.w || 1, b.h || 1, others)) return refuse(to);
+    const aCells = new Set(cellsOf(a, to, aw, ah));
+    if (cellsOf(b, from).some((c) => aCells.has(c))) return refuse(to);
+    a.slot = to;
+    b.slot = from;
+  } else {
+    if (!fits(a, to, aw, ah)) return refuse(to);
+    a.slot = to;
+  }
   state.slot = to;
   scheduleSave();
   render();
+}
+
+/**
+ * @brief  Avisa de que un botón no cabe donde se ha soltado (la casilla tiembla).
+ *
+ * @param[in]  slot  {number} Casilla de destino.
+ */
+function refuse(slot) {
+  const key = document.querySelector(`#grid .key[data-slot="${slot}"]`);
+  if (!key) return;
+  key.classList.remove('refused');
+  void key.offsetWidth;
+  key.classList.add('refused');
+  setTimeout(() => key.classList.remove('refused'), 500);
+}
+
+/**
+ * @brief  Cambia el tamaño de un botón arrastrando el tirador de su esquina.
+ *
+ * El tamaño sigue al puntero casilla a casilla y se queda en el último que
+ * cabe sin salirse de la cuadrícula ni pisar otros botones. Escape lo cancela.
+ *
+ * @param[in]  e       {PointerEvent} Evento de pulsación sobre el tirador.
+ * @param[in]  button  {Object} Botón que se redimensiona.
+ * @param[in]  key     {HTMLElement} Elemento del botón en la cuadrícula.
+ */
+function startResize(e, button, key) {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const { columns } = state.config;
+  const grid = $('grid');
+  const gap = parseFloat(getComputedStyle(grid).columnGap) || 0;
+  const first = key.getBoundingClientRect();
+  const w0 = button.w || 1;
+  const h0 = button.h || 1;
+  // Tamaño de una casilla, sacado del propio botón y del hueco entre casillas.
+  const cellW = (first.width - gap * (w0 - 1)) / w0;
+  const cellH = (first.height - gap * (h0 - 1)) / h0;
+  const col = button.slot % columns;
+  const row = Math.floor(button.slot / columns);
+  const original = { w: w0, h: h0 };
+  document.body.classList.add('is-resizing');
+
+  const apply = (w, h) => {
+    if (w === (button.w || 1) && h === (button.h || 1)) return;
+    if (!fits(button, button.slot, w, h)) return;
+    if (w > 1) button.w = w; else delete button.w;
+    if (h > 1) button.h = h; else delete button.h;
+    key.style.gridColumn = `${col + 1} / span ${w}`;
+    key.style.gridRow = `${row + 1} / span ${h}`;
+  };
+  const onMove = (ev) => {
+    const w = Math.max(1, Math.round((ev.clientX - first.left + gap) / (cellW + gap)));
+    const h = Math.max(1, Math.round((ev.clientY - first.top + gap) / (cellH + gap)));
+    apply(w, h);
+  };
+  const finish = (keep) => {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('keydown', onKey);
+    document.body.classList.remove('is-resizing');
+    if (!keep) apply(original.w, original.h);
+    state.justDragged = true;
+    setTimeout(() => { state.justDragged = false; }, 0);
+    if ((button.w || 1) !== original.w || (button.h || 1) !== original.h) scheduleSave();
+    render();
+  };
+  const onUp = () => finish(true);
+  const onKey = (ev) => { if (ev.key === 'Escape') finish(false); };
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('keydown', onKey);
+}
+
+/** Momento en que llegó el último estado del Mac, para avanzar la canción. */
+let statusAt = Date.now();
+
+/**
+ * @brief  Dibuja la vista previa de un widget con los datos que manda el Mac.
+ *
+ * @param[in]  key     {HTMLElement} Botón del widget en la cuadrícula.
+ * @param[in]  button  {Object} Botón.
+ */
+function drawWidget(key, button) {
+  const body = key.querySelector('.wbody');
+  const minutes = button.action.minutes || 25;
+  const html = KlikWidgets.html(button.action.widget, {
+    data: state.status.widgets || {},
+    big: key.classList.contains('big'),
+    elapsed: (Date.now() - statusAt) / 1000,
+    // La carátula de Música solo la sirve el servidor del iPad: aquí se ve la nota.
+    artUrl: null,
+    timer: { left: minutes * 60000, total: minutes * 60000, running: false },
+  });
+  if (body._html !== html) {
+    body.innerHTML = html;
+    body._html = html;
+  }
+}
+
+/**
+ * @brief  Vuelve a dibujar los widgets de la cuadrícula (reloj y datos nuevos).
+ */
+function updateWidgets() {
+  for (const key of document.querySelectorAll('#grid .key.widget')) {
+    const button = buttonAt(Number(key.dataset.slot));
+    if (button) drawWidget(key, button);
+  }
 }
 
 /**
@@ -601,6 +803,8 @@ function isIdle(button) {
  */
 function setStatus(status) {
   state.status = status;
+  statusAt = Date.now();
+  updateWidgets();
   for (const key of document.querySelectorAll('#grid .key[data-slot]')) {
     const button = buttonAt(Number(key.dataset.slot));
     if (button) key.classList.toggle('idle', isIdle(button));
@@ -689,6 +893,14 @@ function renderButtonInspector(panel, button) {
     renderInspector();
   };
   renderActionFields(f('fields'), button.action, changed);
+  // Los widgets no hacen nada en el Mac, salvo «Ahora suena» (play / pausa).
+  const widget = button.action.type === 'widget';
+  f('test').hidden = widget && button.action.widget !== 'now_playing';
+  // El icono no se ve en un widget: su contenido lo sustituye.
+  for (const name of ['iconkind', 'iconbody']) {
+    const box = f(name).closest('label, .field, section') || f(name);
+    box.hidden = widget;
+  }
 
   const msg = f('msg');
   f('test').onclick = async () => {
@@ -780,6 +992,38 @@ function renderActionFields(box, action, changed) {
       if (action.fallback_url === undefined) action.fallback_url = '';
       input('Si no hay ninguna, abrir la web', 'fallback_url', 'https://chatgpt.com');
       box.append(el('p', 'hint', 'Opcional. Separa las apps alternativas con comas; se prueban en orden.'));
+      break;
+    }
+    case 'widget': {
+      const kinds = {};
+      for (const [kind, [name]] of Object.entries(KlikWidgets.KINDS)) kinds[kind] = name;
+      const wrap = el('label', '', 'Widget');
+      const field = el('select');
+      for (const [value, text] of Object.entries(kinds)) field.append(new Option(text, value, false, value === action.widget));
+      field.onchange = (e) => {
+        action.widget = e.target.value;
+        if (action.widget === 'timer') action.minutes = action.minutes || 25;
+        else delete action.minutes;
+        changed();
+        renderInspector();
+      };
+      wrap.append(field);
+      box.append(wrap);
+      if (action.widget === 'timer') {
+        const mins = el('label', '', 'Minutos');
+        const num = el('input');
+        num.type = 'number';
+        num.min = '1';
+        num.max = '600';
+        num.value = String(action.minutes || 25);
+        num.oninput = (e) => {
+          const n = Math.round(Number(e.target.value));
+          if (n >= 1 && n <= 600) { action.minutes = n; changed(); }
+        };
+        mins.append(num);
+        box.append(mins);
+      }
+      box.append(el('p', 'hint', WIDGET_HINTS[action.widget] || ''));
       break;
     }
     case 'url':
@@ -959,27 +1203,40 @@ async function resizeGrid(columns, rows) {
 
   let relocate = false;
   if (lost) {
-    const fits = plan.every((p) => p.kept.length + p.outside.length <= columns * rows);
+    // Los recolocados van a casillas sueltas, sin contar las que tapan los grandes.
+    const room = (p) => columns * rows - p.kept.reduce((n, [b, slot]) =>
+      n + Math.min(b.w || 1, columns - slot % columns) * Math.min(b.h || 1, rows - Math.floor(slot / columns)), 0);
+    const enough = plan.every((p) => p.outside.length <= room(p));
     const choices = [{ label: 'Eliminar', value: 'delete', kind: 'danger' }];
-    if (fits) choices.push({ label: 'Recolocar', value: 'move', kind: 'primary' });
+    if (enough) choices.push({ label: 'Recolocar', value: 'move', kind: 'primary' });
     const answer = await askChoice(
       'Botones fuera de la cuadrícula',
       `${lost === 1 ? 'Un botón queda' : `${lost} botones quedan`} fuera del nuevo tamaño. ` +
-        (fits ? 'Puedes recolocarlos en los huecos libres o eliminarlos.' : 'No caben en los huecos libres.'),
+        (enough ? 'Puedes recolocarlos en los huecos libres o eliminarlos.' : 'No caben en los huecos libres.'),
       choices);
     if (!answer) return renderGridSize();
     relocate = answer === 'move';
   }
 
   for (const { page, kept, outside } of plan) {
-    for (const [b, slot] of kept) b.slot = slot;
-    const used = new Set(kept.map(([, slot]) => slot));
+    const used = new Set();
+    for (const [b, slot] of kept) {
+      b.slot = slot;
+      // Un botón grande se recorta para no salirse de la nueva cuadrícula.
+      const w = Math.min(b.w || 1, columns - slot % columns);
+      const h = Math.min(b.h || 1, rows - Math.floor(slot / columns));
+      if (w > 1) b.w = w; else delete b.w;
+      if (h > 1) b.h = h; else delete b.h;
+      for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) used.add(slot + r * columns + c);
+    }
     page.buttons = kept.map(([b]) => b);
     if (relocate) {
       let free = 0;
       for (const b of outside) {
         while (used.has(free)) free++;
         b.slot = free;
+        delete b.w;
+        delete b.h;
         used.add(free);
         page.buttons.push(b);
       }
@@ -1101,6 +1358,7 @@ async function init() {
   listen('klik://clients', (event) => setClients(event.payload));
   listen('klik://status', (event) => setStatus(event.payload));
   invoke('app_status').then(setStatus).catch(() => {});
+  setInterval(updateWidgets, 1000);
   // «Conectar iPad…» del menú de la barra de menús abre directamente la ventana de conexión.
   listen('klik://open-connect', () => { closePops(); setConnectOpen(true); });
   // Al cambiar de perfil desde la barra de menús, se cargan sus páginas.

@@ -5,7 +5,7 @@ Purpose:  Genera pad/symbols.js y ui/symbols.js con la selección de símbolos
           de Lucide que ofrece KLIK, cada uno con palabras clave en
           castellano para el buscador del editor.
           Uso: node scripts/build-symbols.mjs
-Version:  v0.0.2
+Version:  v0.1.0
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  01/12/2026
 -------------------------------------------------------------------------------
@@ -67,6 +67,14 @@ const SYMBOLS = {
   'power': 'apagar encender',
   'moon': 'reposo noche oscuro',
   'sun': 'sol brillo claro',
+  'cloud': 'nube nublado clima tiempo',
+  'cloud-sun': 'nubes y claros clima tiempo',
+  'cloud-moon': 'nubes noche clima tiempo',
+  'cloud-rain': 'lluvia clima tiempo',
+  'cloud-drizzle': 'llovizna clima tiempo',
+  'cloud-snow': 'nieve clima tiempo',
+  'cloud-lightning': 'tormenta rayo clima tiempo',
+  'cloud-fog': 'niebla clima tiempo',
   'sun-dim': 'bajar brillo',
   'settings': 'ajustes configuración',
   'sliders-horizontal': 'controles ajustes',
@@ -131,6 +139,10 @@ const SYMBOLS = {
   'wifi': 'wifi red',
   'bluetooth': 'bluetooth',
   'battery': 'batería',
+  'battery-charging': 'batería cargando',
+  'memory-stick': 'memoria ram',
+  'gauge': 'rendimiento indicador',
+  'hourglass': 'reloj de arena temporizador',
   'zap': 'energía rayo',
   // Navegación y genéricos
   'arrow-left': 'volver atrás izquierda',
