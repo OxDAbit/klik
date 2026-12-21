@@ -5,7 +5,7 @@ Purpose:  Vigila qué aplicaciones de los botones están abiertas y si Música
           o Spotify están sonando, y avisa al iPad y al editor cuando cambia.
           Con eso el iPad enciende el punto de actividad de cada botón y
           cambia el icono de Play / Pausa.
-Version:  v0.0.8
+Version:  v0.1.0
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  17/12/2026
 -------------------------------------------------------------------------------
@@ -14,6 +14,8 @@ Created:  17/12/2026
 use crate::appicons;
 use crate::config::Action;
 use crate::state::Shared;
+use crate::widgets::{self, SystemReader, WidgetData};
+use std::path::PathBuf;
 use serde::Serialize;
 use std::collections::{BTreeSet, HashMap};
 use std::process::Command;
@@ -35,6 +37,17 @@ pub struct Status {
     pub open: BTreeSet<String>,
     /// true si Música o Spotify están reproduciendo.
     pub playing: bool,
+    /// Datos de los widgets (lo que suena, el uso del Mac y el clima).
+    pub widgets: WidgetData,
+}
+
+/// Lo que se conserva entre lecturas para los widgets.
+struct WidgetCtx {
+    /// Widgets que usa la configuración.
+    kinds: Vec<String>,
+    system: Option<SystemReader>,
+    art_dir: PathBuf,
+    last_art: String,
 }
 
 /// Reproductores que se consultan: nombre para AppleScript y ruta de su ejecutable.
@@ -50,23 +63,32 @@ const PLAYERS: [(&str, &str); 2] = [
  */
 pub async fn watch(state: Shared) {
     let mut bundles: HashMap<String, Option<String>> = HashMap::new();
+    let mut ctx = Some(WidgetCtx {
+        kinds: Vec::new(),
+        system: None,
+        art_dir: state.icons_dir.with_file_name("now-playing"),
+        last_art: String::new(),
+    });
     let mut round = 0u32;
     loop {
         round += 1;
-        if round % FORGET_EVERY == 0 {
+        if round.is_multiple_of(FORGET_EVERY) {
             bundles.clear();
         }
         let names = app_names(&state);
+        let mut widget_ctx = ctx.take().expect("contexto de widgets");
+        widget_ctx.kinds = widgets::used(&state);
         let current = {
             let names = names.clone();
             let mut cache = std::mem::take(&mut bundles);
-            let (status, cache) = tokio::task::spawn_blocking(move || {
-                let status = read(&names, &mut cache);
-                (status, cache)
+            let (status, cache, widget_ctx) = tokio::task::spawn_blocking(move || {
+                let status = read(&names, &mut cache, &mut widget_ctx);
+                (status, cache, widget_ctx)
             })
             .await
-            .unwrap_or_default();
+            .expect("lectura del estado");
             bundles = cache;
+            ctx = Some(widget_ctx);
             status
         };
         if state.status.send_if_modified(|old| {
@@ -128,9 +150,10 @@ fn app_names(state: &Shared) -> Vec<AppButton> {
  *
  * @param[in]      names    Apps de los botones, con sus alternativas.
  * @param[in,out]  bundles  Caché nombre → ruta real del .app (None si no existe).
+ * @param[in,out]  ctx      Widgets en uso y lo que conservan entre lecturas.
  * @return Status con el estado actual.
  */
-fn read(names: &[AppButton], bundles: &mut HashMap<String, Option<String>>) -> Status {
+fn read(names: &[AppButton], bundles: &mut HashMap<String, Option<String>>, ctx: &mut WidgetCtx) -> Status {
     let processes = running_executables();
     let mut open = BTreeSet::new();
     for button in names {
@@ -153,10 +176,29 @@ fn read(names: &[AppButton], bundles: &mut HashMap<String, Option<String>>) -> S
             open.insert(button.name.clone());
         }
     }
-    let playing = PLAYERS.iter().any(|(player, exe)| {
-        processes.iter().any(|p| p.ends_with(exe)) && is_playing(player)
-    });
-    Status { open, playing }
+    let players: Vec<&str> = PLAYERS
+        .iter()
+        .filter(|(_, exe)| processes.iter().any(|p| p.ends_with(exe)))
+        .map(|(player, _)| *player)
+        .collect();
+    let uses = |kind: &str| ctx.kinds.iter().any(|k| k == kind);
+    let mut data = WidgetData::default();
+    // Con «Ahora suena» se lee la canción entera; si no, basta con saber si suena.
+    let playing = if uses("now_playing") {
+        data.now_playing = widgets::now_playing(&players, &ctx.art_dir, &mut ctx.last_art);
+        data.now_playing.as_ref().is_some_and(|n| n.playing)
+    } else {
+        players.iter().any(|player| is_playing(player))
+    };
+    if uses("system") {
+        data.system = Some(ctx.system.get_or_insert_with(SystemReader::new).read());
+    } else {
+        ctx.system = None;
+    }
+    if uses("weather") {
+        data.weather = widgets::weather();
+    }
+    Status { open, playing, widgets: data }
 }
 
 /**

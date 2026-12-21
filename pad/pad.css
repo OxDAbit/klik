@@ -4,7 +4,7 @@ Name:     pad/pad.css
 Purpose:  Estilos de la botonera del iPad y sus cuatro temas (Cianotipo,
           Placa, Filamento y Cuaderno), con la identidad de 0xDA bit.
           Compatible con Safari de iOS 10.3 en adelante.
-Version:  v0.0.8
+Version:  v0.1.0
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -153,6 +153,82 @@ body {
 /* Botones sin nombre: solo el icono. */
 .key .label { display: none; }
 
+/* ---------------------------------------------------------------------------
+   Widgets: fecha y hora, clima, ahora suena, sistema, temporizador y pomodoro.
+   No son teclas sino pantallas: un hueco hundido en la botonera, sin el
+   relieve de las teclas, con la información en el color del widget. Cada
+   plantilla define su pantalla (--w-bg, --w-ink, --w-border, --w-shadow) y
+   crecen con ella cuando ocupan varias casillas.
+   --------------------------------------------------------------------------- */
+.key.widget {
+  padding: 14px 16px;
+  border: var(--w-border, 0 solid transparent);
+  background: var(--w-bg, #1A1A18);
+  color: var(--w-ink, var(--led));
+  box-shadow: var(--w-shadow, inset 0 3px 8px rgba(0, 0, 0, 0.6));
+}
+.wbody {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+  -webkit-justify-content: center;
+  justify-content: center;
+  -webkit-align-items: center;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.wmain { font-size: 34px; font-weight: 600; line-height: 1.05; white-space: nowrap; max-width: 100%; letter-spacing: -0.5px; }
+.wide .wmain { font-size: 60px; letter-spacing: -1px; }
+.wsub { font-size: 13px; opacity: 0.75; margin-top: 4px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wide .wsub { font-size: 17px; }
+.wicon svg { width: 34px; height: 34px; display: block; }
+.big .wicon svg { width: 52px; height: 52px; }
+.wrow { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+.wrow .wicon { margin-right: 8px; }
+.wbar { position: relative; width: 100%; height: 5px; border-radius: 3px; overflow: hidden; margin-top: 8px; }
+.wbar:before { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: currentColor; opacity: 0.2; }
+.wbar i { position: absolute; top: 0; bottom: 0; left: 0; background: currentColor; border-radius: 3px; }
+.wtimes { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; width: 100%; font-size: 12px; opacity: 0.7; margin-top: 4px; }
+
+/* Ahora suena: carátula con el estado encima (pequeño) o al lado del título (grande) */
+.wart { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; -webkit-flex-shrink: 0; flex-shrink: 0; }
+.wart-empty { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; background: rgba(0, 0, 0, 0.18); }
+.wart-empty svg { width: 30px; height: 30px; }
+.wnp-small { position: relative; }
+.wnp-small .wstate { position: absolute; right: -8px; bottom: -6px; }
+.wstate { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; width: 30px; height: 30px; border-radius: 15px; background: rgba(0, 0, 0, 0.28); color: #FFFFFF; }
+.wstate svg { width: 15px; height: 15px; }
+.wnp { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; width: 100%; text-align: left; }
+.wnp .wart { width: 88px; height: 88px; margin-right: 14px; }
+.wnp-text { -webkit-flex: 1; flex: 1; min-width: 0; }
+.wtitle { font-size: 19px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wnp .wsub { margin-top: 2px; }
+.wnp .wstate { margin-left: 10px; width: 40px; height: 40px; border-radius: 20px; }
+
+/* Sistema: una línea por dato, con su barra */
+.wsys { width: 100%; }
+.wstat { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin-top: 6px; font-size: 14px; }
+.wstat:first-child { margin-top: 0; }
+.wsym svg { width: 18px; height: 18px; display: block; margin-right: 6px; }
+.wlabel { -webkit-flex: 1; flex: 1; text-align: left; opacity: 0.8; }
+.wval { margin-left: auto; font-weight: 600; }
+.wsys .wbar { margin-top: 4px; height: 4px; }
+.big .wstat { font-size: 17px; margin-top: 10px; }
+.big .wsym svg { width: 22px; height: 22px; }
+
+/* Temporizador terminado: late hasta que se toca */
+.key.done { -webkit-animation: klik-done 1s ease-in-out infinite; animation: klik-done 1s ease-in-out infinite; }
+@-webkit-keyframes klik-done { 50% { opacity: 0.55; } }
+@keyframes klik-done { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .key.done { -webkit-animation: none; animation: none; opacity: 0.7; } }
+/* Pomodoro en descanso: pasa al menta, sea cual sea su color (también los libres) */
+.key.w-pomodoro.rest { --accent: #5DCAA5 !important; --deep: #2F8F6F !important; --on: #0E3B2C !important; --layer: #52B894 !important; --led: #7FF0C8 !important; }
+
 /* Al pulsar, la tecla se hunde */
 .key.pressed { -webkit-transform: translateY(2px) scale(0.97); transform: translateY(2px) scale(0.97); }
 .key.ok { box-shadow: inset 0 0 0 3px var(--accent); }
@@ -189,6 +265,13 @@ body.theme-cianotipo {
 /* Tonos que dependen del color de cada tecla: se declaran en la tecla */
 body.theme-cianotipo .key {
   --k-ink: var(--deep);
+  --w-ink: var(--led);
+}
+/* Widget: una ventana hundida en el azul más oscuro del plano */
+body.theme-cianotipo {
+  --w-bg: #081428;
+  --w-border: 0 solid transparent;
+  --w-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(239, 235, 228, 0.1);
 }
 
 /* Placa: una PCB. Activa, su LED se enciende con el color del botón. */
@@ -223,6 +306,14 @@ body.theme-placa .key:not(.empty):after {
   box-shadow: 0 0 10px var(--led);
 }
 body.theme-placa .key.idle:after { background: rgba(239, 235, 228, 0.12); box-shadow: none; }
+/* Widget: una pantalla OLED negra con su marco dorado, sin LED */
+body.theme-placa {
+  --w-bg: #040A07;
+  --w-border: 2px solid #C9A646;
+  --w-shadow: inset 0 0 0 3px #0E3222, inset 0 2px 10px rgba(0, 0, 0, 0.9);
+}
+body.theme-placa .key { --w-ink: var(--led); }
+body.theme-placa .key.widget:not(.empty):after { display: none; }
 
 /* Filamento: piezas impresas en PLA mate, con las líneas de capa a la vista.
    Apagada, solo queda el contorno de la pieza sin imprimir. */
@@ -248,6 +339,13 @@ body.theme-filamento {
 body.theme-filamento .key {
   --k-bg: repeating-linear-gradient(0deg, var(--accent) 0, var(--accent) 3px, var(--layer) 3px, var(--layer) 4px);
   --k-ink: var(--on);
+  --w-ink: var(--led);
+}
+/* Widget: un hueco oscuro en la pieza, como la pantalla de una impresora */
+body.theme-filamento {
+  --w-bg: #181816;
+  --w-border: 0 solid transparent;
+  --w-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(239, 235, 228, 0.05);
 }
 /* Las apps se imprimen en PLA natural para que su icono se vea con sus colores */
 body.theme-filamento .key.has-image:not(.idle) {
@@ -289,6 +387,13 @@ body.theme-cuaderno {
 /* Tonos que dependen del color de cada tecla: se declaran en la tecla */
 body.theme-cuaderno .key {
   --k-ink: var(--deep);
+  --w-ink: var(--deep);
+}
+/* Widget: un recuadro de doble trazo, sombreado a lápiz */
+body.theme-cuaderno {
+  --w-bg: repeating-linear-gradient(45deg, rgba(28, 63, 110, 0.07) 0, rgba(28, 63, 110, 0.07) 1.5px, transparent 1.5px, transparent 7px), #FFFDF7;
+  --w-border: 4px double #1C3F6E;
+  --w-shadow: none;
 }
 /* Trazo a mano: cada tecla tiene las esquinas un poco distintas */
 body.theme-cuaderno .key:nth-child(4n + 1) { border-radius: 12px 17px 11px 16px; }

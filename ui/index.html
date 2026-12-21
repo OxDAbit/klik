@@ -4,7 +4,7 @@
 Name:     ui/index.html
 Purpose:  Ventana de KLIK en el Mac: editor de páginas y botones, y datos
           para emparejar el iPad con un código QR.
-Version:  v0.0.8
+Version:  v0.1.0
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -127,7 +127,7 @@ Created:  30/11/2026
   </div>
 
   <footer class="foot">
-    <span>KLIK v0.0.8</span>
+    <span>KLIK v0.1.0</span>
     <span class="by">by <img src="isotipo.svg" alt="" width="14" height="14"> <b>0xDA</b> bit · <i>Del boceto al plato</i></span>
   </footer>
 
@@ -154,6 +154,7 @@ Created:  30/11/2026
         <option value="script">Ejecutar comando</option>
         <option value="run_shortcut">Ejecutar atajo (Atajos / HomeKit)</option>
         <option value="page">Ir a página</option>
+        <option value="widget">Widget</option>
       </select>
     </label>
     <div class="action-fields" data-f="fields"></div>
@@ -176,6 +177,7 @@ Created:  30/11/2026
   </template>
 
   <script src="symbols.js"></script>
+  <script src="widgets.js"></script>
   <script src="editor.js"></script>
 </body>
 </html>

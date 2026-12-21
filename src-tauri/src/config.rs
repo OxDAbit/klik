@@ -3,7 +3,7 @@
 Name:     src-tauri/src/config.rs
 Purpose:  Modelo de datos de KLIK (páginas, botones y acciones) y su
           persistencia en disco como JSON dentro de la carpeta de la app.
-Version:  v0.0.8
+Version:  v0.1.0
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -47,6 +47,68 @@ pub enum Action {
     RunShortcut { name: String },
     /// Cambia de página en el iPad (no se ejecuta en el Mac).
     Page { page_id: String },
+    /// Widget que muestra información en lugar de un icono: clock (fecha y
+    /// hora), weather (clima), now_playing (ahora suena), system (CPU,
+    /// memoria y batería del Mac), timer (temporizador de «minutes» minutos)
+    /// o pomodoro (las vueltas de «rounds», cada una con su enfoque y su descanso).
+    Widget {
+        widget: String,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        minutes: u32,
+        /// Vueltas del pomodoro. Vacío en el resto de widgets; en un pomodoro
+        /// antiguo se usan cuatro vueltas de «minutes» minutos de enfoque.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        rounds: Vec<Round>,
+    },
+}
+
+/// Vuelta del pomodoro: minutos de enfoque y minutos del descanso que le sigue.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Round {
+    pub focus: u32,
+    pub rest: u32,
+}
+
+/**
+ * @brief  Vueltas de serie del pomodoro: tres de 25 + 5 y una de 25 + 15.
+ *
+ * @return Vec<Round> con las cuatro vueltas.
+ */
+pub fn default_rounds() -> Vec<Round> {
+    let round = |focus, rest| Round { focus, rest };
+    vec![round(25, 5), round(25, 5), round(25, 5), round(25, 15)]
+}
+
+/// Widgets disponibles.
+pub const WIDGETS: [&str; 6] = ["clock", "weather", "now_playing", "system", "timer", "pomodoro"];
+
+/**
+ * @brief  Indica si un número es cero, para no guardar los valores por defecto.
+ *
+ * @param[in]  n  Número.
+ * @return true si es cero.
+ */
+fn is_zero(n: &u32) -> bool {
+    *n == 0
+}
+
+/**
+ * @brief  Indica si un tamaño es el normal (una casilla), para no guardarlo.
+ *
+ * @param[in]  n  Casillas que ocupa el botón en una dirección.
+ * @return true si es 1.
+ */
+fn is_one(n: &u32) -> bool {
+    *n == 1
+}
+
+/**
+ * @brief  Tamaño por defecto de un botón: una casilla.
+ *
+ * @return 1.
+ */
+fn one() -> u32 {
+    1
 }
 
 /// Icono de un botón.
@@ -122,6 +184,10 @@ struct RawButton {
     #[serde(default = "default_color")]
     color: String,
     action: Action,
+    #[serde(default = "one")]
+    w: u32,
+    #[serde(default = "one")]
+    h: u32,
 }
 
 impl From<RawButton> for Button {
@@ -142,7 +208,16 @@ impl From<RawButton> for Button {
             Some(IconCompat::Legacy(emoji)) => Icon::Symbol { name: symbol_for_emoji(&emoji) },
             None => Icon::default(),
         };
-        Button { id: raw.id, slot: raw.slot, label: raw.label, icon, color: raw.color, action: raw.action }
+        Button {
+            id: raw.id,
+            slot: raw.slot,
+            label: raw.label,
+            icon,
+            color: raw.color,
+            action: raw.action,
+            w: raw.w,
+            h: raw.h,
+        }
     }
 }
 
@@ -160,6 +235,31 @@ pub struct Button {
     #[serde(default = "default_color")]
     pub color: String,
     pub action: Action,
+    /// Casillas que ocupa a lo ancho (1 si es un botón normal).
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    pub w: u32,
+    /// Casillas que ocupa a lo alto (1 si es un botón normal).
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    pub h: u32,
+}
+
+impl Button {
+    /**
+     * @brief  Casillas que ocupa el botón en una cuadrícula concreta.
+     *
+     * El tamaño se recorta para que no se salga por la derecha ni por abajo
+     * (p. ej. si se reduce la cuadrícula después de agrandar un botón).
+     *
+     * @param[in]  columns  Columnas de la cuadrícula.
+     * @param[in]  rows     Filas de la cuadrícula.
+     * @return Vec<u32> con los números de casilla, empezando por la suya.
+     */
+    pub fn cells(&self, columns: u32, rows: u32) -> Vec<u32> {
+        let (col, row) = (self.slot % columns, self.slot / columns);
+        let w = self.w.clamp(1, columns - col);
+        let h = self.h.clamp(1, rows.saturating_sub(row).max(1));
+        (row..row + h).flat_map(|r| (col..col + w).map(move |c| r * columns + c)).collect()
+    }
 }
 
 /// Página de botones.
@@ -259,6 +359,8 @@ fn button(id: &str, slot: u32, label: &str, symbol: &str, color: &str, action: A
         icon: if symbol.is_empty() { Icon::App } else { Icon::Symbol { name: symbol.into() } },
         color: color.into(),
         action,
+        w: 1,
+        h: 1,
     }
 }
 
@@ -267,7 +369,8 @@ impl Default for Config {
      * @brief  Configuración del perfil público, la que trae KLIK de serie.
      *
      * Cuadrícula de 5 × 4 con dos páginas: Home (multimedia, copiar y pegar,
-     * volumen, VS Code, Claude y ChatGPT) y Apps (Terminal, Safari, Finder y Música).
+     * volumen, la hora en grande, un pomodoro, VS Code, Claude y ChatGPT) y
+     * Apps (Terminal, Safari, Finder y Música).
      * En el iPad se pasa de una a otra deslizando el dedo. Los perfiles
      * personales se cargan aparte, desde una carpeta elegida en el menú de
      * la barra de menús.
@@ -278,6 +381,7 @@ impl Default for Config {
         let media = |c: &str| Action::Media { command: c.into() };
         let keys = |k: &str| Action::Shortcut { keys: k.into() };
         let app = |n: &str| Action::App { name: n.into(), alternatives: vec![], fallback_url: String::new() };
+        let widget = |w: &str, rounds: Vec<Round>| Action::Widget { widget: w.into(), minutes: 0, rounds };
         Config {
             version: 1,
             theme: default_theme(),
@@ -296,6 +400,8 @@ impl Default for Config {
                         button("b-mute", 6, "Silencio", "volume-x", "#006d8f", media("mute")),
                         button("b-voldown", 7, "Bajar vol.", "volume-1", "mint", media("volume_down")),
                         button("b-paste", 9, "Pegar", "clipboard-paste", "amber", keys("cmd+v")),
+                        Button { w: 2, ..button("w-clock", 10, "Hora", "clock", "teal", widget("clock", vec![])) },
+                        button("w-pomodoro", 12, "Pomodoro", "hourglass", "coral", widget("pomodoro", default_rounds())),
                         button("b-vscode", 15, "VS Code", "", "teal", app("Visual Studio Code")),
                         button("b-claude", 16, "Claude", "", "coral", app("Claude")),
                         button(
@@ -364,18 +470,44 @@ impl Config {
             if page.id.trim().is_empty() || page.name.trim().is_empty() {
                 return Err("Todas las páginas necesitan identificador y nombre".into());
             }
+            let mut taken = std::collections::HashSet::new();
             for b in &page.buttons {
                 if b.slot >= slots {
                     return Err(format!("El botón «{}» queda fuera de la cuadrícula", b.label));
                 }
+                if !(1..=8).contains(&b.w) || !(1..=6).contains(&b.h) {
+                    return Err(format!("El tamaño del botón «{}» no es válido", b.label));
+                }
+                if b.cells(self.columns, self.rows).into_iter().any(|cell| !taken.insert(cell)) {
+                    return Err(format!("El botón «{}» se monta sobre otro", b.label));
+                }
+                if let Action::Widget { widget, minutes, rounds } = &b.action {
+                    if !WIDGETS.contains(&widget.as_str()) {
+                        return Err(format!("El widget del botón «{}» no existe", b.label));
+                    }
+                    if widget == "timer" && !(1..=600).contains(minutes) {
+                        return Err("El temporizador debe durar entre 1 y 600 minutos".into());
+                    }
+                    if widget == "pomodoro" {
+                        // Un pomodoro antiguo, sin vueltas, solo trae los minutos de enfoque.
+                        if rounds.is_empty() && !(1..=120).contains(minutes) {
+                            return Err("El enfoque del pomodoro debe durar entre 1 y 120 minutos".into());
+                        }
+                        if rounds.len() > 8 {
+                            return Err("El pomodoro admite hasta 8 vueltas".into());
+                        }
+                        if rounds.iter().any(|r| !(1..=120).contains(&r.focus) || !(1..=60).contains(&r.rest)) {
+                            return Err("Cada vuelta del pomodoro necesita de 1 a 120 minutos de enfoque y de 1 a 60 de descanso".into());
+                        }
+                    }
+                }
                 if !is_color(&b.color) {
                     return Err(format!("El color del botón «{}» no es válido", b.label));
                 }
-                if let Icon::Image { file } = &b.icon {
-                    if !is_image_name(file) {
+                if let Icon::Image { file } = &b.icon
+                    && !is_image_name(file) {
                         return Err(format!("La imagen del botón «{}» no es válida", b.label));
                     }
-                }
             }
         }
         Ok(())
@@ -522,6 +654,70 @@ mod tests {
         let json = json.replace("\"light\"", "\"placa\"");
         let config: Config = serde_json::from_str(&json).unwrap();
         assert_eq!(config.theme, "placa");
+    }
+
+    #[test]
+    fn botones_de_varios_tamanos() {
+        let json = r#"{"version":2,"columns":5,"rows":4,"pages":[{"id":"p","name":"P","buttons":[
+            {"id":"a","slot":3,"label":"Hora","icon":{"kind":"symbol","name":"clock"},"color":"teal","action":{"type":"widget","widget":"clock"},"w":2,"h":2},
+            {"id":"b","slot":0,"label":"Play","icon":{"kind":"symbol","name":"play"},"color":"teal","action":{"type":"media","command":"play_pause"}}
+        ]}]}"#;
+        let mut config: Config = serde_json::from_str(json).unwrap();
+        assert!(config.validate().is_ok());
+        assert_eq!(config.pages[0].buttons[0].cells(5, 4), vec![3, 4, 8, 9]);
+        // Un botón de 1×1 no guarda su tamaño: los archivos antiguos no cambian.
+        let saved = serde_json::to_string(&config.pages[0].buttons[1]).unwrap();
+        assert!(!saved.contains("\"w\"") && !saved.contains("\"h\""));
+        // Si la cuadrícula encoge, el tamaño se recorta en lugar de salirse.
+        assert_eq!(config.pages[0].buttons[0].cells(4, 4), vec![3, 7]);
+        // Montarse sobre otro botón no se admite.
+        config.pages[0].buttons[1].slot = 9;
+        assert!(config.validate().unwrap_err().contains("se monta sobre otro"));
+        config.pages[0].buttons[1].slot = 2;
+        config.pages[0].buttons[1].w = 9;
+        assert!(config.validate().is_err());
+    }
+
+    #[test]
+    fn widgets_validos() {
+        let widget = |w: &str, minutes: u32| Action::Widget { widget: w.into(), minutes, rounds: vec![] };
+        let mut config = Config::default();
+        config.pages[0].buttons = vec![button("t", 0, "T", "timer", "teal", widget("timer", 25))];
+        assert!(config.validate().is_ok());
+        config.pages[0].buttons[0].action = widget("timer", 0);
+        assert!(config.validate().is_err());
+        config.pages[0].buttons[0].action = widget("radar", 0);
+        assert!(config.validate().is_err());
+        // Un pomodoro antiguo, sin vueltas, necesita minutos de enfoque, hasta 2 horas.
+        config.pages[0].buttons[0].action = widget("pomodoro", 25);
+        assert!(config.validate().is_ok());
+        config.pages[0].buttons[0].action = widget("pomodoro", 121);
+        assert!(config.validate().is_err());
+        // Con vueltas: de 1 a 8, cada una con su enfoque y su descanso.
+        let pomodoro = |rounds: Vec<Round>| Action::Widget { widget: "pomodoro".into(), minutes: 0, rounds };
+        config.pages[0].buttons[0].action = pomodoro(vec![Round { focus: 50, rest: 10 }]);
+        assert!(config.validate().is_ok());
+        config.pages[0].buttons[0].action = pomodoro(vec![Round { focus: 50, rest: 0 }]);
+        assert!(config.validate().is_err());
+        config.pages[0].buttons[0].action = pomodoro(vec![Round { focus: 25, rest: 5 }; 9]);
+        assert!(config.validate().is_err());
+        let json = serde_json::to_string(&pomodoro(vec![Round { focus: 50, rest: 10 }])).unwrap();
+        assert_eq!(json, r#"{"type":"widget","widget":"pomodoro","rounds":[{"focus":50,"rest":10}]}"#);
+        // Sin minutos, el JSON del widget queda limpio.
+        let json = serde_json::to_string(&widget("clock", 0)).unwrap();
+        assert_eq!(json, r#"{"type":"widget","widget":"clock"}"#);
+    }
+
+    #[test]
+    fn botonera_de_serie_con_hora_y_pomodoro() {
+        // La hora ocupa dos casillas de la fila central y el pomodoro va a su derecha.
+        let config = Config::default();
+        assert!(config.validate().is_ok());
+        let clock = config.find_button("inicio", "w-clock").unwrap();
+        assert_eq!(clock.cells(config.columns, config.rows), vec![10, 11]);
+        let pomodoro = config.find_button("inicio", "w-pomodoro").unwrap();
+        assert_eq!(pomodoro.slot, 12);
+        assert_eq!(pomodoro.action, Action::Widget { widget: "pomodoro".into(), minutes: 0, rounds: default_rounds() });
     }
 
     #[test]

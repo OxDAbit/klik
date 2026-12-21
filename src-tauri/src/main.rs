@@ -3,7 +3,7 @@
 Name:     src-tauri/src/main.rs
 Purpose:  Punto de entrada de KLIK. Arranca la ventana del editor en el Mac
           y el servidor de red local que usa el iPad como botonera.
-Version:  v0.0.7
+Version:  v0.1.0
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -16,6 +16,7 @@ mod config;
 mod server;
 mod state;
 mod status;
+mod widgets;
 mod tray;
 
 use state::AppState;
@@ -42,6 +43,7 @@ fn main() {
             let state = AppState::new(app.handle().clone(), dir, port);
             app.manage(state.clone());
             tauri::async_runtime::spawn(server::serve(listener, state.clone()));
+            tauri::async_runtime::spawn(widgets::weather_loop(state.clone()));
             tauri::async_runtime::spawn(status::watch(state));
             tray::build(app.handle())?;
             tray::set_dev_icon();

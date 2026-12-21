@@ -5,7 +5,7 @@ Purpose:  Lógica de la botonera del iPad: se conecta al Mac por WebSocket,
           pinta las páginas de botones, envía cada pulsación y cambia de
           página al deslizar el dedo en horizontal. Escrito en
           ES5 para que funcione en Safari de iPads antiguos.
-Version:  v0.0.8
+Version:  v0.1.0
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -162,6 +162,7 @@ Created:  30/11/2026
       } else if (msg.type === 'status') {
         macStatus = msg.status || macStatus;
         applyStatus();
+        updateWidgets();
       } else if (msg.type === 'result') {
         flash(msg.button, msg.ok);
         if (!msg.ok && msg.error) { toast(msg.error); }
@@ -382,11 +383,66 @@ Created:  30/11/2026
     grid.innerHTML = '';
 
     var bySlot = {};
-    for (var i = 0; i < page.buttons.length; i++) { bySlot[page.buttons[i].slot] = page.buttons[i]; }
+    var covered = {};
+    for (var i = 0; i < page.buttons.length; i++) {
+      var b = page.buttons[i];
+      bySlot[b.slot] = b;
+      var cells = cellsOf(b);
+      for (var c = 1; c < cells.length; c++) { covered[cells[c]] = true; }
+    }
 
     for (var slot = 0; slot < config.columns * config.rows; slot++) {
-      grid.appendChild(makeKey(bySlot[slot]));
+      // Las casillas que tapa un botón grande no se dibujan: las ocupa él.
+      if (covered[slot] && !bySlot[slot]) { continue; }
+      var key = makeKey(bySlot[slot]);
+      if (bySlot[slot]) { placeKey(key, bySlot[slot]); }
+      grid.appendChild(key);
     }
+    startWidgets();
+  }
+
+  /**
+   * @brief  Tamaño de un botón recortado para que no se salga de la cuadrícula.
+   *
+   * @param[in]  button  {Object} Botón.
+   * @return {Object} Columna y fila de su casilla (desde 0), ancho y alto en casillas.
+   */
+  function spanOf(button) {
+    var col = button.slot % config.columns;
+    var row = Math.floor(button.slot / config.columns);
+    var w = Math.max(1, Math.min(button.w || 1, config.columns - col));
+    var h = Math.max(1, Math.min(button.h || 1, config.rows - row));
+    return { col: col, row: row, w: w, h: h };
+  }
+
+  /**
+   * @brief  Casillas que ocupa un botón.
+   *
+   * @param[in]  button  {Object} Botón.
+   * @return {Array} Números de casilla, empezando por la suya.
+   */
+  function cellsOf(button) {
+    var s = spanOf(button);
+    var cells = [];
+    for (var r = s.row; r < s.row + s.h; r++) {
+      for (var c = s.col; c < s.col + s.w; c++) { cells.push(r * config.columns + c); }
+    }
+    return cells;
+  }
+
+  /**
+   * @brief  Coloca una tecla en su sitio de la cuadrícula, con su tamaño.
+   *
+   * @param[in]  el      {HTMLElement} Tecla.
+   * @param[in]  button  {Object} Botón.
+   */
+  function placeKey(el, button) {
+    var s = spanOf(button);
+    el.style.gridColumn = (s.col + 1) + ' / span ' + s.w;
+    el.style.gridRow = (s.row + 1) + ' / span ' + s.h;
+    if (s.w > 1 || s.h > 1) { el.className += ' big'; }
+    // Solo los widgets anchos agrandan la letra: en uno alto y estrecho no cabría.
+    if (s.w > 1) { el.className += ' wide'; }
   }
 
   /**
@@ -415,6 +471,12 @@ Created:  30/11/2026
     el.setAttribute('data-id', button.id);
     el.setAttribute('aria-label', button.label);
 
+    if (button.action && button.action.type === 'widget') {
+      el.className += ' widget w-' + button.action.widget;
+      el._klikButton = button;
+      el.appendChild(document.createElement('div')).className = 'wbody';
+      return el;
+    }
     var icon = makeIcon(button);
     // Las teclas con icono de app o imagen propia se tratan aparte en algunos temas.
     if (icon.tagName === 'IMG') { el.className += ' has-image'; }
@@ -604,6 +666,200 @@ Created:  30/11/2026
     return glyph;
   }
 
+  /* ------------------------------------------------------------------------
+     Widgets: fecha y hora, clima, ahora suena, sistema, temporizador y pomodoro.
+     La hora, el temporizador y el pomodoro se calculan aquí; el resto llega del Mac.
+     ------------------------------------------------------------------------ */
+
+  var widgetTick = null;
+  /** Temporizadores por botón: { total, left (ms), endAt (ms o 0 si parado) }. */
+  var timers = {};
+  /** Pomodoros por botón: { key, rounds (ms), round, phase, left, endAt, done }. */
+  var pomodoros = {};
+  /** Momento en que llegó el último estado, para avanzar la canción entre lecturas. */
+  var statusAt = 0;
+
+  /**
+   * @brief  Arranca el reloj que refresca los widgets cada segundo.
+   */
+  function startWidgets() {
+    updateWidgets();
+    if (!widgetTick) { widgetTick = setInterval(tickWidgets, 1000); }
+  }
+
+  /**
+   * @brief  Refresco de cada segundo: hora, temporizadores y progreso de la canción.
+   */
+  function tickWidgets() {
+    var keys = document.querySelectorAll('.key.widget');
+    for (var i = 0; i < keys.length; i++) {
+      var kind = keys[i]._klikButton.action.widget;
+      if (kind === 'clock' || kind === 'timer' || kind === 'pomodoro' || kind === 'now_playing') { drawWidget(keys[i]); }
+    }
+  }
+
+  /**
+   * @brief  Vuelve a dibujar todos los widgets (al llegar datos del Mac).
+   */
+  function updateWidgets() {
+    statusAt = Date.now();
+    var keys = document.querySelectorAll('.key.widget');
+    for (var i = 0; i < keys.length; i++) { drawWidget(keys[i]); }
+  }
+
+  /**
+   * @brief  Dibuja el contenido de un widget con widgets.js.
+   *
+   * @param[in]  el  {HTMLElement} Tecla del widget.
+   */
+  function drawWidget(el) {
+    var button = el._klikButton;
+    var body = el.querySelector('.wbody');
+    if (!button || !body) { return; }
+    var timer = null;
+    if (button.action.widget === 'timer') {
+      var t = timerOf(button);
+      var left = t.endAt ? Math.max(0, t.endAt - Date.now()) : t.left;
+      if (left <= 0 && t.endAt) { t.endAt = 0; t.left = 0; }
+      timer = { left: left, total: t.total, running: !!t.endAt };
+      el.classList.toggle('done', left <= 0);
+    }
+    var pomodoro = null;
+    if (button.action.widget === 'pomodoro') {
+      var p = pomodoroOf(button);
+      if (p.endAt && p.endAt <= Date.now()) { p.endAt = 0; p.left = 0; p.done = true; }
+      pomodoro = {
+        left: p.endAt ? Math.max(0, p.endAt - Date.now()) : p.left,
+        total: phaseLength(p), running: !!p.endAt, done: p.done, phase: p.phase,
+        round: p.round + 1, rounds: p.rounds.length, long: isLongRest(p)
+      };
+      el.classList.toggle('done', p.done);
+      el.classList.toggle('rest', p.phase === 'rest');
+    }
+    var html = KlikWidgets.html(button.action.widget, {
+      data: macStatus.widgets || {},
+      big: el.className.indexOf(' big') >= 0,
+      elapsed: (Date.now() - statusAt) / 1000,
+      artUrl: function (key) { return '/nowart?t=' + encodeURIComponent(token) + '&k=' + encodeURIComponent(key); },
+      timer: timer,
+      pomodoro: pomodoro
+    });
+    // Solo se toca el DOM si cambia: así no parpadean las carátulas.
+    if (body._html !== html) {
+      body.innerHTML = html;
+      body._html = html;
+    }
+  }
+
+  /**
+   * @brief  Estado del temporizador de un botón, creándolo si no existe.
+   *
+   * @param[in]  button  {Object} Botón del temporizador.
+   * @return {Object} Temporizador: total y restante en ms, y fin si está en marcha.
+   */
+  function timerOf(button) {
+    var total = (button.action.minutes || 25) * 60000;
+    var t = timers[button.id];
+    if (!t || t.total !== total) { t = timers[button.id] = { total: total, left: total, endAt: 0 }; }
+    return t;
+  }
+
+  /**
+   * @brief  Inicia, pausa o reinicia un temporizador al tocarlo.
+   *
+   * Parado: empieza. En marcha: se pausa. Terminado: vuelve al principio.
+   *
+   * @param[in]  button  {Object} Botón del temporizador.
+   */
+  function toggleTimer(button) {
+    var t = timerOf(button);
+    var now = Date.now();
+    if (t.endAt) {
+      t.left = Math.max(0, t.endAt - now);
+      t.endAt = 0;
+    } else if (t.left <= 0) {
+      t.left = t.total;
+    } else {
+      t.endAt = now + t.left;
+    }
+    updateWidgets();
+  }
+
+  /**
+   * @brief  Duración de la fase actual de un pomodoro.
+   *
+   * @param[in]  p  {Object} Estado del pomodoro.
+   * @return {number} Duración en ms.
+   */
+  function phaseLength(p) {
+    var round = p.rounds[p.round];
+    return p.phase === 'focus' ? round.focus : round.rest;
+  }
+
+  /**
+   * @brief  Indica si el pomodoro está en el descanso más largo de su secuencia.
+   *
+   * @param[in]  p  {Object} Estado del pomodoro.
+   * @return {boolean} true si es un descanso más largo que el más corto.
+   */
+  function isLongRest(p) {
+    if (p.phase !== 'rest') { return false; }
+    var shortest = Infinity;
+    for (var i = 0; i < p.rounds.length; i++) { shortest = Math.min(shortest, p.rounds[i].rest); }
+    return p.rounds[p.round].rest > shortest;
+  }
+
+  /**
+   * @brief  Estado del pomodoro de un botón, creándolo si no existe.
+   *
+   * Empieza parado en el enfoque de la primera vuelta. Si cambian sus vueltas
+   * en el editor, vuelve a empezar.
+   *
+   * @param[in]  button  {Object} Botón del pomodoro.
+   * @return {Object} Pomodoro: vueltas en ms, vuelta, fase, restante, fin y done.
+   */
+  function pomodoroOf(button) {
+    var list = KlikWidgets.rounds(button.action);
+    var key = JSON.stringify(list);
+    var p = pomodoros[button.id];
+    if (!p || p.key !== key) {
+      var ms = [];
+      for (var i = 0; i < list.length; i++) { ms.push({ focus: list[i].focus * 60000, rest: list[i].rest * 60000 }); }
+      p = pomodoros[button.id] = { key: key, rounds: ms, round: 0, phase: 'focus', left: ms[0].focus, endAt: 0, done: false };
+    }
+    return p;
+  }
+
+  /**
+   * @brief  Inicia, pausa o pasa de fase un pomodoro al tocarlo.
+   *
+   * Parado: empieza. En marcha: se pausa. Fase acabada: empieza la siguiente
+   * (tras el enfoque, el descanso de esa vuelta; tras el descanso, el enfoque
+   * de la vuelta siguiente, y tras la última, otra vez la primera).
+   *
+   * @param[in]  button  {Object} Botón del pomodoro.
+   */
+  function togglePomodoro(button) {
+    var p = pomodoroOf(button);
+    var now = Date.now();
+    if (p.done) {
+      if (p.phase === 'focus') {
+        p.phase = 'rest';
+      } else {
+        p.round = (p.round + 1) % p.rounds.length;
+        p.phase = 'focus';
+      }
+      p.done = false;
+      p.endAt = now + phaseLength(p);
+    } else if (p.endAt) {
+      p.left = Math.max(0, p.endAt - now);
+      p.endAt = 0;
+    } else {
+      p.endAt = now + p.left;
+    }
+    updateWidgets();
+  }
+
   /**
    * @brief  Gestiona la pulsación de un botón.
    *
@@ -619,6 +875,13 @@ Created:  30/11/2026
     if (button.action && button.action.type === 'page') {
       goTo(button.action.page_id);
       return;
+    }
+    if (button.action && button.action.type === 'widget') {
+      // Solo «Ahora suena» hace algo en el Mac (play / pausa); el temporizador
+      // y el pomodoro se manejan aquí y el resto solo muestran información.
+      if (button.action.widget === 'timer') { toggleTimer(button); return; }
+      if (button.action.widget === 'pomodoro') { togglePomodoro(button); return; }
+      if (button.action.widget !== 'now_playing') { return; }
     }
     if (!socket || socket.readyState !== 1) {
       toast('Sin conexión con el Mac');
