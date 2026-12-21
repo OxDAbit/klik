@@ -39,7 +39,7 @@ Básicamente el Mac se encarga de levantar una web por la red local, el iPad la 
 - **Editor en el Mac**: cuadrícula configurable (hasta 8×6), colores de marca o uno libre, arrastrar y soltar, y botón para probar cada acción sin el iPad.
 - **Iconos al estilo macOS**: cada botón lleva un símbolo (143 iconos de [Lucide](https://lucide.dev) con buscador en castellano), el icono real de la app o una imagen propia.
 - **Plantillas**: cuatro estilos para la botonera (Filamento, Cianotipo, Placa y Cuaderno). Cada una marca a su manera qué apps están abiertas.
-- **Widgets**: fecha y hora, clima, lo que suena en Música o Spotify, uso del Mac (CPU, memoria y batería) y temporizador.
+- **Widgets**: fecha y hora, clima, lo que suena en Música o Spotify, uso del Mac (CPU, memoria y batería), temporizador y pomodoro.
 - **Botones de varios tamaños**: cualquier botón o widget puede ocupar varias casillas; en el editor se agranda arrastrando su esquina.
 - **Estado en vivo**: los botones de app se apagan cuando la app está cerrada, y Play / Pausa cambia de icono según suene la música en Música o Spotify.
 - **Un dispositivo a la vez**: al conectarse uno nuevo, el anterior se desconecta y puede recuperar la conexión con «Usar este iPad».
@@ -63,7 +63,7 @@ Con KLIK instalado (ver [Instalación](#instalación)):
 
 ### Perfiles
 
-KLIK trae de serie un **perfil público**: una botonera de 5 × 4 con una página Home (multimedia, copiar y pegar, volumen, VS Code, Claude y ChatGPT) y una página Apps (Terminal, Safari, Finder y Música). En el iPad se pasa de una a otra deslizando el dedo.
+KLIK trae de serie un **perfil público**: una botonera de 5 × 4 con una página Home (multimedia, copiar y pegar, volumen, la hora en grande, un pomodoro, VS Code, Claude y ChatGPT) y una página Apps (Terminal, Safari, Finder y Música). En el iPad se pasa de una a otra deslizando el dedo.
 
 Puedes guardar tu propia botonera en un **perfil personal**, en cualquier carpeta (por ejemplo, dentro de un repositorio privado):
 
@@ -105,7 +105,7 @@ En el editor, el botón **Plantillas** del lateral (debajo de **Botonera**) camb
 
 ### Widgets
 
-Un widget es un botón que muestra información en lugar de un icono. En el editor, elige **Widget** en **Acción** y luego cuál:
+Un widget muestra información en lugar de un icono. Para que no se confunda con un botón, no tiene relieve de tecla: es una pantalla hundida en la botonera, con los datos en el color que le des. Cada plantilla tiene la suya (una pantalla OLED con marco dorado en Placa, un recuadro sombreado a lápiz en Cuaderno…). En el editor, elige **Widget** en **Acción** y luego cuál:
 
 | Widget | Qué muestra | Al tocarlo |
 |---|---|---|
@@ -114,19 +114,21 @@ Un widget es un botón que muestra información en lugar de un icono. En el edit
 | **Ahora suena** | Carátula y progreso de lo que suena en Música o Spotify; con 2 × 2 o más, también título, artista y tiempos. | Pausa o reanuda. |
 | **Sistema del Mac** | Uso de CPU, memoria y batería, cada uno con su barra. | Nada. |
 | **Temporizador** | Cuenta atrás de los minutos que elijas (de 1 a 600). | Empieza o pausa; al acabar, el botón late hasta que lo tocas y vuelve al principio. |
+| **Pomodoro** | Una secuencia de vueltas, cada una con su enfoque y su descanso; tras la última, vuelve a empezar. Muestra la fase («Enfoque 2/4», «Descanso», «Descanso largo» si es el más largo) y en el descanso se pone verde menta. | Empieza o pausa; al acabar cada fase, el widget late y al tocarlo empieza la siguiente. |
 
 - El clima sale de [Open-Meteo](https://open-meteo.com), un servicio gratuito sin cuenta. KLIK le envía solo la posición redondeada a unos 1 km y la consulta cada 15 minutos.
 - La primera vez que uses el widget de clima, macOS pide permiso de **Localización** para KLIK. Sin él, el widget lo indica en lugar de la temperatura.
 - «Ahora suena» usa el mismo permiso de **Automatización** que Play / Pausa.
 - KLIK solo lee lo que necesitan los widgets que tienes en la botonera: sin widget de clima no pide la ubicación.
+- La secuencia del pomodoro se edita en **Secuencia**: una fila por vuelta con sus minutos de enfoque (de 1 a 120) y de descanso (de 1 a 60), de 1 a 8 vueltas. De serie trae tres vueltas de 25 + 5 y una de 25 + 15.
 
 ### Botones grandes
 
 Cualquier botón o widget puede ocupar varias casillas, por ejemplo un reloj de 2 × 1 o «Ahora suena» de 2 × 2:
 
 1. En el editor, haz clic en el botón para elegirlo.
-2. Arrastra el tirador de su esquina inferior derecha. El botón crece casilla a casilla mientras haya hueco libre; no se monta sobre otros botones ni se sale de la cuadrícula.
-3. Para encogerlo, arrastra el tirador hacia dentro. Escape deshace el cambio mientras arrastras.
+2. Arrastra uno de los arcos blancos de sus esquinas (al pasar por encima, el cursor cambia a ↘︎). Con el de abajo a la derecha, el botón crece hacia abajo y a la derecha; con el de arriba a la izquierda, crece hacia arriba y a la izquierda. Lo hace casilla a casilla mientras haya hueco libre; no se monta sobre otros botones ni se sale de la cuadrícula.
+3. Para encogerlo, arrastra el arco hacia dentro. Escape deshace el cambio mientras arrastras.
 
 Al mover un botón grande, solo se suelta donde cabe entero. Si reduces la cuadrícula, los botones grandes se recortan para no salirse.
 
@@ -135,7 +137,7 @@ Al mover un botón grande, solo se suelta donde cabe entero. Si reduces la cuadr
 | Gesto | Qué hace |
 |---|---|
 | Tocar un botón | Ejecuta su acción en el Mac al levantar el dedo. El botón da un destello si ha ido bien y muestra el error si algo falla. |
-| Tocar un widget | «Ahora suena» pausa o reanuda; el temporizador empieza o se pausa. El resto solo muestran información. |
+| Tocar un widget | «Ahora suena» pausa o reanuda; el temporizador y el pomodoro empiezan o se pausan. El resto solo muestran información. |
 | Deslizar hacia la izquierda | Pasa a la página siguiente (de Home a Apps, y a las que añadas). |
 | Deslizar hacia la derecha | Vuelve a la página anterior. |
 
@@ -157,7 +159,7 @@ Al mover un botón grande, solo se suelta donde cabe entero. Si reduces la cuadr
 - El iPad se empareja escaneando el QR del editor, que lleva un token aleatorio de 128 bits. Sin token no hay conexión. Con el iPad conectado, el QR se oculta y queda un botón para regenerar la conexión, que crea un token nuevo y desconecta el iPad.
 - El iPad solo envía qué botón se ha pulsado; la acción se busca siempre en la configuración del Mac, nunca se acepta desde la red.
 - La configuración se guarda en `~/Library/Application Support/com.oxdabit.klik/config.json`.
-- Los datos de los widgets (lo que suena, el uso del Mac y el clima) viajan al iPad por el mismo WebSocket que el estado de las apps. La hora y el temporizador se calculan en el propio iPad.
+- Los datos de los widgets (lo que suena, el uso del Mac y el clima) viajan al iPad por el mismo WebSocket que el estado de las apps. La hora, el temporizador y el pomodoro se calculan en el propio iPad.
 
 ## Requisitos
 

@@ -2,7 +2,7 @@
 -------------------------------------------------------------------------------
 Name:     pad/widgets.js
 Purpose:  Dibujo de los widgets de KLIK (fecha y hora, clima, ahora suena,
-          sistema y temporizador), compartido por el iPad y el editor del
+          sistema, temporizador y pomodoro), compartido por el iPad y el editor del
           Mac. Escrito en ES5 para Safari de iOS 10.
           ui/widgets.js es una copia exacta: cópialo allí si lo cambias
           (una prueba de Rust comprueba que coinciden).
@@ -25,8 +25,25 @@ var KlikWidgets = (function () {
     weather: ['Clima', 'cloud-sun'],
     now_playing: ['Ahora suena', 'music'],
     system: ['Sistema del Mac', 'gauge'],
-    timer: ['Temporizador', 'timer']
+    timer: ['Temporizador', 'timer'],
+    pomodoro: ['Pomodoro', 'hourglass']
   };
+
+  /**
+   * @brief  Vueltas de un pomodoro, con las de serie si es antiguo.
+   *
+   * Un pomodoro sin «rounds» (el de las primeras versiones) hace cuatro
+   * vueltas de «minutes» minutos de enfoque: tres con 5 de descanso y la
+   * última con 15.
+   *
+   * @param[in]  action  {Object} Acción del widget.
+   * @return {Array} Vueltas: [{focus, rest}] en minutos.
+   */
+  function rounds(action) {
+    if (action.rounds && action.rounds.length) { return action.rounds; }
+    var focus = action.minutes || 25;
+    return [{ focus: focus, rest: 5 }, { focus: focus, rest: 5 }, { focus: focus, rest: 5 }, { focus: focus, rest: 15 }];
+  }
 
   /**
    * @brief  Escapa un texto para meterlo en HTML.
@@ -208,11 +225,40 @@ var KlikWidgets = (function () {
   }
 
   /**
+   * @brief  Widget del pomodoro.
+   *
+   * Muestra lo que queda de la fase, su nombre (el enfoque lleva la vuelta)
+   * y una barra de avance. Al acabar una fase invita a empezar la siguiente.
+   *
+   * @param[in]  p    {Object} Pomodoro: left y total en ms, running, done,
+   *                  phase (focus o rest), round y rounds (vuelta y total) y
+   *                  long (true si es el descanso más largo de la secuencia).
+   * @param[in]  big  {boolean} true si ocupa más de una casilla.
+   * @return {string} HTML del widget.
+   */
+  function pomodoro(p, big) {
+    var name = p.phase === 'focus'
+      ? 'Enfoque' + (p.rounds > 1 ? ' ' + p.round + '/' + p.rounds : '')
+      : p.long ? 'Descanso largo' : 'Descanso';
+    var sub;
+    if (p.done) {
+      sub = p.phase === 'focus' ? 'Toca para descansar' : 'Toca para enfocar';
+    } else if (!p.running && p.left < p.total) {
+      sub = 'En pausa' + (big ? ' · ' + name : '');
+    } else {
+      sub = name;
+    }
+    return '<div class="wmain">' + clockText(p.left / 1000) + '</div>' +
+      '<div class="wsub">' + sub + '</div>' + bar(1 - p.left / p.total);
+  }
+
+  /**
    * @brief  HTML de un widget.
    *
-   * @param[in]  kind  {string} clock, weather, now_playing, system o timer.
-   * @param[in]  ctx   {Object} data (datos del Mac), big, elapsed, artUrl y
-   *                   timer ({left, total, running}) para el temporizador.
+   * @param[in]  kind  {string} clock, weather, now_playing, system, timer o pomodoro.
+   * @param[in]  ctx   {Object} data (datos del Mac), big, elapsed, artUrl,
+   *                   timer ({left, total, running}) para el temporizador y
+   *                   pomodoro ({left, total, running, done, phase, round}).
    * @return {string} HTML del contenido del widget.
    */
   function html(kind, ctx) {
@@ -223,9 +269,10 @@ var KlikWidgets = (function () {
       case 'now_playing': return nowPlaying(data.now_playing, ctx.big, ctx.elapsed || 0, ctx.artUrl);
       case 'system': return system(data.system, ctx.big);
       case 'timer': return timer(ctx.timer, ctx.big);
+      case 'pomodoro': return pomodoro(ctx.pomodoro, ctx.big);
     }
     return '';
   }
 
-  return { html: html, KINDS: KINDS };
+  return { html: html, KINDS: KINDS, rounds: rounds };
 })();

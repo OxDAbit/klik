@@ -49,16 +49,38 @@ pub enum Action {
     Page { page_id: String },
     /// Widget que muestra información en lugar de un icono: clock (fecha y
     /// hora), weather (clima), now_playing (ahora suena), system (CPU,
-    /// memoria y batería del Mac) o timer (temporizador de «minutes» minutos).
+    /// memoria y batería del Mac), timer (temporizador de «minutes» minutos)
+    /// o pomodoro (las vueltas de «rounds», cada una con su enfoque y su descanso).
     Widget {
         widget: String,
         #[serde(default, skip_serializing_if = "is_zero")]
         minutes: u32,
+        /// Vueltas del pomodoro. Vacío en el resto de widgets; en un pomodoro
+        /// antiguo se usan cuatro vueltas de «minutes» minutos de enfoque.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        rounds: Vec<Round>,
     },
 }
 
+/// Vuelta del pomodoro: minutos de enfoque y minutos del descanso que le sigue.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Round {
+    pub focus: u32,
+    pub rest: u32,
+}
+
+/**
+ * @brief  Vueltas de serie del pomodoro: tres de 25 + 5 y una de 25 + 15.
+ *
+ * @return Vec<Round> con las cuatro vueltas.
+ */
+pub fn default_rounds() -> Vec<Round> {
+    let round = |focus, rest| Round { focus, rest };
+    vec![round(25, 5), round(25, 5), round(25, 5), round(25, 15)]
+}
+
 /// Widgets disponibles.
-pub const WIDGETS: [&str; 5] = ["clock", "weather", "now_playing", "system", "timer"];
+pub const WIDGETS: [&str; 6] = ["clock", "weather", "now_playing", "system", "timer", "pomodoro"];
 
 /**
  * @brief  Indica si un número es cero, para no guardar los valores por defecto.
@@ -347,7 +369,8 @@ impl Default for Config {
      * @brief  Configuración del perfil público, la que trae KLIK de serie.
      *
      * Cuadrícula de 5 × 4 con dos páginas: Home (multimedia, copiar y pegar,
-     * volumen, VS Code, Claude y ChatGPT) y Apps (Terminal, Safari, Finder y Música).
+     * volumen, la hora en grande, un pomodoro, VS Code, Claude y ChatGPT) y
+     * Apps (Terminal, Safari, Finder y Música).
      * En el iPad se pasa de una a otra deslizando el dedo. Los perfiles
      * personales se cargan aparte, desde una carpeta elegida en el menú de
      * la barra de menús.
@@ -358,6 +381,7 @@ impl Default for Config {
         let media = |c: &str| Action::Media { command: c.into() };
         let keys = |k: &str| Action::Shortcut { keys: k.into() };
         let app = |n: &str| Action::App { name: n.into(), alternatives: vec![], fallback_url: String::new() };
+        let widget = |w: &str, rounds: Vec<Round>| Action::Widget { widget: w.into(), minutes: 0, rounds };
         Config {
             version: 1,
             theme: default_theme(),
@@ -376,6 +400,8 @@ impl Default for Config {
                         button("b-mute", 6, "Silencio", "volume-x", "#006d8f", media("mute")),
                         button("b-voldown", 7, "Bajar vol.", "volume-1", "mint", media("volume_down")),
                         button("b-paste", 9, "Pegar", "clipboard-paste", "amber", keys("cmd+v")),
+                        Button { w: 2, ..button("w-clock", 10, "Hora", "clock", "teal", widget("clock", vec![])) },
+                        button("w-pomodoro", 12, "Pomodoro", "hourglass", "coral", widget("pomodoro", default_rounds())),
                         button("b-vscode", 15, "VS Code", "", "teal", app("Visual Studio Code")),
                         button("b-claude", 16, "Claude", "", "coral", app("Claude")),
                         button(
@@ -455,12 +481,24 @@ impl Config {
                 if b.cells(self.columns, self.rows).into_iter().any(|cell| !taken.insert(cell)) {
                     return Err(format!("El botón «{}» se monta sobre otro", b.label));
                 }
-                if let Action::Widget { widget, minutes } = &b.action {
+                if let Action::Widget { widget, minutes, rounds } = &b.action {
                     if !WIDGETS.contains(&widget.as_str()) {
                         return Err(format!("El widget del botón «{}» no existe", b.label));
                     }
                     if widget == "timer" && !(1..=600).contains(minutes) {
                         return Err("El temporizador debe durar entre 1 y 600 minutos".into());
+                    }
+                    if widget == "pomodoro" {
+                        // Un pomodoro antiguo, sin vueltas, solo trae los minutos de enfoque.
+                        if rounds.is_empty() && !(1..=120).contains(minutes) {
+                            return Err("El enfoque del pomodoro debe durar entre 1 y 120 minutos".into());
+                        }
+                        if rounds.len() > 8 {
+                            return Err("El pomodoro admite hasta 8 vueltas".into());
+                        }
+                        if rounds.iter().any(|r| !(1..=120).contains(&r.focus) || !(1..=60).contains(&r.rest)) {
+                            return Err("Cada vuelta del pomodoro necesita de 1 a 120 minutos de enfoque y de 1 a 60 de descanso".into());
+                        }
                     }
                 }
                 if !is_color(&b.color) {
@@ -642,7 +680,7 @@ mod tests {
 
     #[test]
     fn widgets_validos() {
-        let widget = |w: &str, minutes: u32| Action::Widget { widget: w.into(), minutes };
+        let widget = |w: &str, minutes: u32| Action::Widget { widget: w.into(), minutes, rounds: vec![] };
         let mut config = Config::default();
         config.pages[0].buttons = vec![button("t", 0, "T", "timer", "teal", widget("timer", 25))];
         assert!(config.validate().is_ok());
@@ -650,9 +688,36 @@ mod tests {
         assert!(config.validate().is_err());
         config.pages[0].buttons[0].action = widget("radar", 0);
         assert!(config.validate().is_err());
+        // Un pomodoro antiguo, sin vueltas, necesita minutos de enfoque, hasta 2 horas.
+        config.pages[0].buttons[0].action = widget("pomodoro", 25);
+        assert!(config.validate().is_ok());
+        config.pages[0].buttons[0].action = widget("pomodoro", 121);
+        assert!(config.validate().is_err());
+        // Con vueltas: de 1 a 8, cada una con su enfoque y su descanso.
+        let pomodoro = |rounds: Vec<Round>| Action::Widget { widget: "pomodoro".into(), minutes: 0, rounds };
+        config.pages[0].buttons[0].action = pomodoro(vec![Round { focus: 50, rest: 10 }]);
+        assert!(config.validate().is_ok());
+        config.pages[0].buttons[0].action = pomodoro(vec![Round { focus: 50, rest: 0 }]);
+        assert!(config.validate().is_err());
+        config.pages[0].buttons[0].action = pomodoro(vec![Round { focus: 25, rest: 5 }; 9]);
+        assert!(config.validate().is_err());
+        let json = serde_json::to_string(&pomodoro(vec![Round { focus: 50, rest: 10 }])).unwrap();
+        assert_eq!(json, r#"{"type":"widget","widget":"pomodoro","rounds":[{"focus":50,"rest":10}]}"#);
         // Sin minutos, el JSON del widget queda limpio.
         let json = serde_json::to_string(&widget("clock", 0)).unwrap();
         assert_eq!(json, r#"{"type":"widget","widget":"clock"}"#);
+    }
+
+    #[test]
+    fn botonera_de_serie_con_hora_y_pomodoro() {
+        // La hora ocupa dos casillas de la fila central y el pomodoro va a su derecha.
+        let config = Config::default();
+        assert!(config.validate().is_ok());
+        let clock = config.find_button("inicio", "w-clock").unwrap();
+        assert_eq!(clock.cells(config.columns, config.rows), vec![10, 11]);
+        let pomodoro = config.find_button("inicio", "w-pomodoro").unwrap();
+        assert_eq!(pomodoro.slot, 12);
+        assert_eq!(pomodoro.action, Action::Widget { widget: "pomodoro".into(), minutes: 0, rounds: default_rounds() });
     }
 
     #[test]

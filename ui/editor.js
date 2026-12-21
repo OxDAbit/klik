@@ -35,6 +35,7 @@ const WIDGET_HINTS = {
   now_playing: 'Lo que suena en Música o Spotify. Al tocarlo, pausa o reanuda. Hazlo de 2×2 para ver título y artista.',
   system: 'Uso de CPU, memoria y batería del Mac. Más grande, cada dato lleva su nombre.',
   timer: 'Toca para empezar o pausar; al acabar, el botón late hasta que lo tocas.',
+  pomodoro: 'Cada vuelta es un enfoque y su descanso; tras la última, vuelve a empezar. Toca para empezar o pausar; al acabar cada fase, el botón late y al tocarlo empieza la siguiente. En el descanso se pone verde menta.',
 };
 const SYSTEM = {
   spotlight: 'Spotlight',
@@ -250,6 +251,8 @@ function renderGrid() {
       key.style.gridColumn = `${slot % columns + 1} / span ${w}`;
       key.style.gridRow = `${Math.floor(slot / columns) + 1} / span ${h}`;
       if (w > 1 || h > 1) key.classList.add('big');
+      // Solo los widgets anchos agrandan la letra: en uno alto y estrecho no cabría.
+      if (w > 1) key.classList.add('wide');
       if (button.action.type === 'widget') {
         key.classList.add('widget', `w-${button.action.widget}`);
         key.append(el('div', 'wbody'));
@@ -263,10 +266,13 @@ function renderGrid() {
       key.title = button.label;
       key.onpointerdown = (e) => startDrag(e, slot, key);
       if (slot === state.slot) {
-        const grip = el('div', 'resize-grip');
-        grip.title = 'Arrastra para cambiar el tamaño';
-        grip.onpointerdown = (e) => startResize(e, button, key);
-        key.append(grip);
+        // Dos tiradores: la esquina inferior derecha y la superior izquierda.
+        for (const corner of ['br', 'tl']) {
+          const grip = el('div', `resize-grip ${corner}`);
+          grip.title = 'Arrastra para cambiar el tamaño';
+          grip.onpointerdown = (e) => startResize(e, button, key, corner);
+          key.append(grip);
+        }
       }
     } else {
       key.textContent = '＋';
@@ -637,16 +643,19 @@ function refuse(slot) {
 }
 
 /**
- * @brief  Cambia el tamaño de un botón arrastrando el tirador de su esquina.
+ * @brief  Cambia el tamaño de un botón arrastrando el tirador de una esquina.
  *
  * El tamaño sigue al puntero casilla a casilla y se queda en el último que
  * cabe sin salirse de la cuadrícula ni pisar otros botones. Escape lo cancela.
+ * Con la esquina inferior derecha, la superior izquierda queda fija; con la
+ * superior izquierda, queda fija la inferior derecha y el botón cambia de casilla.
  *
  * @param[in]  e       {PointerEvent} Evento de pulsación sobre el tirador.
  * @param[in]  button  {Object} Botón que se redimensiona.
  * @param[in]  key     {HTMLElement} Elemento del botón en la cuadrícula.
+ * @param[in]  corner  {string} «br» (inferior derecha) o «tl» (superior izquierda).
  */
-function startResize(e, button, key) {
+function startResize(e, button, key, corner = 'br') {
   if (e.button !== 0) return;
   e.preventDefault();
   e.stopPropagation();
@@ -659,33 +668,45 @@ function startResize(e, button, key) {
   // Tamaño de una casilla, sacado del propio botón y del hueco entre casillas.
   const cellW = (first.width - gap * (w0 - 1)) / w0;
   const cellH = (first.height - gap * (h0 - 1)) / h0;
-  const col = button.slot % columns;
-  const row = Math.floor(button.slot / columns);
-  const original = { w: w0, h: h0 };
+  // Casilla de la esquina que queda fija (abajo a la derecha si se tira de arriba).
+  const endCol = button.slot % columns + w0 - 1;
+  const endRow = Math.floor(button.slot / columns) + h0 - 1;
+  const original = { w: w0, h: h0, slot: button.slot };
   document.body.classList.add('is-resizing');
 
-  const apply = (w, h) => {
-    if (w === (button.w || 1) && h === (button.h || 1)) return;
-    if (!fits(button, button.slot, w, h)) return;
+  const apply = (w, h, slot) => {
+    if (w === (button.w || 1) && h === (button.h || 1) && slot === button.slot) return;
+    if (slot < 0 || !fits(button, slot, w, h)) return;
     if (w > 1) button.w = w; else delete button.w;
     if (h > 1) button.h = h; else delete button.h;
-    key.style.gridColumn = `${col + 1} / span ${w}`;
-    key.style.gridRow = `${row + 1} / span ${h}`;
+    if (state.slot === button.slot) state.slot = slot;
+    button.slot = slot;
+    key.style.gridColumn = `${slot % columns + 1} / span ${w}`;
+    key.style.gridRow = `${Math.floor(slot / columns) + 1} / span ${h}`;
   };
   const onMove = (ev) => {
-    const w = Math.max(1, Math.round((ev.clientX - first.left + gap) / (cellW + gap)));
-    const h = Math.max(1, Math.round((ev.clientY - first.top + gap) / (cellH + gap)));
-    apply(w, h);
+    if (corner === 'tl') {
+      const w = Math.max(1, Math.round((first.right - ev.clientX + gap) / (cellW + gap)));
+      const h = Math.max(1, Math.round((first.bottom - ev.clientY + gap) / (cellH + gap)));
+      const col = endCol - w + 1;
+      const row = endRow - h + 1;
+      if (col < 0 || row < 0) return;
+      apply(w, h, row * columns + col);
+    } else {
+      const w = Math.max(1, Math.round((ev.clientX - first.left + gap) / (cellW + gap)));
+      const h = Math.max(1, Math.round((ev.clientY - first.top + gap) / (cellH + gap)));
+      apply(w, h, button.slot);
+    }
   };
   const finish = (keep) => {
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
     window.removeEventListener('keydown', onKey);
     document.body.classList.remove('is-resizing');
-    if (!keep) apply(original.w, original.h);
+    if (!keep) apply(original.w, original.h, original.slot);
     state.justDragged = true;
     setTimeout(() => { state.justDragged = false; }, 0);
-    if ((button.w || 1) !== original.w || (button.h || 1) !== original.h) scheduleSave();
+    if ((button.w || 1) !== original.w || (button.h || 1) !== original.h || button.slot !== original.slot) scheduleSave();
     render();
   };
   const onUp = () => finish(true);
@@ -693,6 +714,72 @@ function startResize(e, button, key) {
   window.addEventListener('pointermove', onMove);
   window.addEventListener('pointerup', onUp);
   window.addEventListener('keydown', onKey);
+}
+
+/**
+ * @brief  Lista editable de las vueltas de un pomodoro.
+ *
+ * Una fila por vuelta con sus minutos de enfoque (1 a 120) y de descanso
+ * (1 a 60); se pueden añadir hasta 8 y quitar mientras quede una. Un
+ * pomodoro antiguo, con solo «minutes», pasa aquí a sus cuatro vueltas.
+ *
+ * @param[in,out]  action   {Object} Acción del widget; se rellena action.rounds.
+ * @param[in]      changed  {Function} Avisa de que la configuración ha cambiado.
+ * @return {HTMLElement} Bloque con la secuencia.
+ */
+function roundsEditor(action, changed) {
+  if (!action.rounds || !action.rounds.length) {
+    action.rounds = KlikWidgets.rounds(action).map((r) => ({ ...r }));
+    delete action.minutes;
+  }
+  const box = el('div', 'rounds');
+  box.append(el('div', 'rounds-title', 'Secuencia'));
+  const head = el('div', 'round round-head');
+  head.append(el('span'), el('span', '', 'Enfoque (min)'), el('span', '', 'Descanso (min)'), el('span'));
+  box.append(head);
+  const number = (round, field, max, label) => {
+    const input = el('input');
+    input.setAttribute('aria-label', label);
+    input.type = 'number';
+    input.min = '1';
+    input.max = String(max);
+    input.value = String(round[field]);
+    input.oninput = (e) => {
+      const n = Math.round(Number(e.target.value));
+      if (n >= 1 && n <= max) { round[field] = n; changed(); }
+    };
+    return input;
+  };
+  const draw = () => {
+    box.querySelectorAll('.round:not(.round-head), .round-add').forEach((node) => node.remove());
+    action.rounds.forEach((round, i) => {
+      const row = el('div', 'round');
+      row.append(el('span', 'round-name', `Vuelta ${i + 1}`));
+      const focus = number(round, 'focus', 120, `Minutos de enfoque de la vuelta ${i + 1}`);
+      const rest = number(round, 'rest', 60, `Minutos de descanso de la vuelta ${i + 1}`);
+      const remove = el('button', 'ghost round-remove', '✕');
+      remove.type = 'button';
+      remove.title = 'Quitar vuelta';
+      remove.setAttribute('aria-label', `Quitar la vuelta ${i + 1}`);
+      remove.disabled = action.rounds.length <= 1;
+      remove.onclick = () => { action.rounds.splice(i, 1); changed(); draw(); };
+      row.append(focus, rest, remove);
+      box.append(row);
+    });
+    if (action.rounds.length < 8) {
+      const add = el('button', 'ghost round-add', 'Añadir vuelta');
+      add.type = 'button';
+      add.onclick = () => {
+        const last = action.rounds[action.rounds.length - 1];
+        action.rounds.push({ focus: last.focus, rest: last.rest });
+        changed();
+        draw();
+      };
+      box.append(add);
+    }
+  };
+  draw();
+  return box;
 }
 
 /** Momento en que llegó el último estado del Mac, para avanzar la canción. */
@@ -707,6 +794,7 @@ let statusAt = Date.now();
 function drawWidget(key, button) {
   const body = key.querySelector('.wbody');
   const minutes = button.action.minutes || 25;
+  const rounds = KlikWidgets.rounds(button.action);
   const html = KlikWidgets.html(button.action.widget, {
     data: state.status.widgets || {},
     big: key.classList.contains('big'),
@@ -714,6 +802,10 @@ function drawWidget(key, button) {
     // La carátula de Música solo la sirve el servidor del iPad: aquí se ve la nota.
     artUrl: null,
     timer: { left: minutes * 60000, total: minutes * 60000, running: false },
+    pomodoro: {
+      left: rounds[0].focus * 60000, total: rounds[0].focus * 60000, running: false, done: false,
+      phase: 'focus', round: 1, rounds: rounds.length, long: false,
+    },
   });
   if (body._html !== html) {
     body.innerHTML = html;
@@ -1002,8 +1094,12 @@ function renderActionFields(box, action, changed) {
       for (const [value, text] of Object.entries(kinds)) field.append(new Option(text, value, false, value === action.widget));
       field.onchange = (e) => {
         action.widget = e.target.value;
+        delete action.rounds;
         if (action.widget === 'timer') action.minutes = action.minutes || 25;
-        else delete action.minutes;
+        else if (action.widget === 'pomodoro') {
+          action.rounds = KlikWidgets.rounds({});
+          delete action.minutes;
+        } else delete action.minutes;
         changed();
         renderInspector();
       };
@@ -1023,6 +1119,7 @@ function renderActionFields(box, action, changed) {
         mins.append(num);
         box.append(mins);
       }
+      if (action.widget === 'pomodoro') box.append(roundsEditor(action, changed));
       box.append(el('p', 'hint', WIDGET_HINTS[action.widget] || ''));
       break;
     }

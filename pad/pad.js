@@ -441,6 +441,8 @@ Created:  30/11/2026
     el.style.gridColumn = (s.col + 1) + ' / span ' + s.w;
     el.style.gridRow = (s.row + 1) + ' / span ' + s.h;
     if (s.w > 1 || s.h > 1) { el.className += ' big'; }
+    // Solo los widgets anchos agrandan la letra: en uno alto y estrecho no cabría.
+    if (s.w > 1) { el.className += ' wide'; }
   }
 
   /**
@@ -665,13 +667,15 @@ Created:  30/11/2026
   }
 
   /* ------------------------------------------------------------------------
-     Widgets: fecha y hora, clima, ahora suena, sistema y temporizador.
-     La hora y el temporizador se calculan aquí; el resto llega del Mac.
+     Widgets: fecha y hora, clima, ahora suena, sistema, temporizador y pomodoro.
+     La hora, el temporizador y el pomodoro se calculan aquí; el resto llega del Mac.
      ------------------------------------------------------------------------ */
 
   var widgetTick = null;
   /** Temporizadores por botón: { total, left (ms), endAt (ms o 0 si parado) }. */
   var timers = {};
+  /** Pomodoros por botón: { key, rounds (ms), round, phase, left, endAt, done }. */
+  var pomodoros = {};
   /** Momento en que llegó el último estado, para avanzar la canción entre lecturas. */
   var statusAt = 0;
 
@@ -690,7 +694,7 @@ Created:  30/11/2026
     var keys = document.querySelectorAll('.key.widget');
     for (var i = 0; i < keys.length; i++) {
       var kind = keys[i]._klikButton.action.widget;
-      if (kind === 'clock' || kind === 'timer' || kind === 'now_playing') { drawWidget(keys[i]); }
+      if (kind === 'clock' || kind === 'timer' || kind === 'pomodoro' || kind === 'now_playing') { drawWidget(keys[i]); }
     }
   }
 
@@ -720,12 +724,25 @@ Created:  30/11/2026
       timer = { left: left, total: t.total, running: !!t.endAt };
       el.classList.toggle('done', left <= 0);
     }
+    var pomodoro = null;
+    if (button.action.widget === 'pomodoro') {
+      var p = pomodoroOf(button);
+      if (p.endAt && p.endAt <= Date.now()) { p.endAt = 0; p.left = 0; p.done = true; }
+      pomodoro = {
+        left: p.endAt ? Math.max(0, p.endAt - Date.now()) : p.left,
+        total: phaseLength(p), running: !!p.endAt, done: p.done, phase: p.phase,
+        round: p.round + 1, rounds: p.rounds.length, long: isLongRest(p)
+      };
+      el.classList.toggle('done', p.done);
+      el.classList.toggle('rest', p.phase === 'rest');
+    }
     var html = KlikWidgets.html(button.action.widget, {
       data: macStatus.widgets || {},
       big: el.className.indexOf(' big') >= 0,
       elapsed: (Date.now() - statusAt) / 1000,
       artUrl: function (key) { return '/nowart?t=' + encodeURIComponent(token) + '&k=' + encodeURIComponent(key); },
-      timer: timer
+      timer: timer,
+      pomodoro: pomodoro
     });
     // Solo se toca el DOM si cambia: así no parpadean las carátulas.
     if (body._html !== html) {
@@ -769,6 +786,81 @@ Created:  30/11/2026
   }
 
   /**
+   * @brief  Duración de la fase actual de un pomodoro.
+   *
+   * @param[in]  p  {Object} Estado del pomodoro.
+   * @return {number} Duración en ms.
+   */
+  function phaseLength(p) {
+    var round = p.rounds[p.round];
+    return p.phase === 'focus' ? round.focus : round.rest;
+  }
+
+  /**
+   * @brief  Indica si el pomodoro está en el descanso más largo de su secuencia.
+   *
+   * @param[in]  p  {Object} Estado del pomodoro.
+   * @return {boolean} true si es un descanso más largo que el más corto.
+   */
+  function isLongRest(p) {
+    if (p.phase !== 'rest') { return false; }
+    var shortest = Infinity;
+    for (var i = 0; i < p.rounds.length; i++) { shortest = Math.min(shortest, p.rounds[i].rest); }
+    return p.rounds[p.round].rest > shortest;
+  }
+
+  /**
+   * @brief  Estado del pomodoro de un botón, creándolo si no existe.
+   *
+   * Empieza parado en el enfoque de la primera vuelta. Si cambian sus vueltas
+   * en el editor, vuelve a empezar.
+   *
+   * @param[in]  button  {Object} Botón del pomodoro.
+   * @return {Object} Pomodoro: vueltas en ms, vuelta, fase, restante, fin y done.
+   */
+  function pomodoroOf(button) {
+    var list = KlikWidgets.rounds(button.action);
+    var key = JSON.stringify(list);
+    var p = pomodoros[button.id];
+    if (!p || p.key !== key) {
+      var ms = [];
+      for (var i = 0; i < list.length; i++) { ms.push({ focus: list[i].focus * 60000, rest: list[i].rest * 60000 }); }
+      p = pomodoros[button.id] = { key: key, rounds: ms, round: 0, phase: 'focus', left: ms[0].focus, endAt: 0, done: false };
+    }
+    return p;
+  }
+
+  /**
+   * @brief  Inicia, pausa o pasa de fase un pomodoro al tocarlo.
+   *
+   * Parado: empieza. En marcha: se pausa. Fase acabada: empieza la siguiente
+   * (tras el enfoque, el descanso de esa vuelta; tras el descanso, el enfoque
+   * de la vuelta siguiente, y tras la última, otra vez la primera).
+   *
+   * @param[in]  button  {Object} Botón del pomodoro.
+   */
+  function togglePomodoro(button) {
+    var p = pomodoroOf(button);
+    var now = Date.now();
+    if (p.done) {
+      if (p.phase === 'focus') {
+        p.phase = 'rest';
+      } else {
+        p.round = (p.round + 1) % p.rounds.length;
+        p.phase = 'focus';
+      }
+      p.done = false;
+      p.endAt = now + phaseLength(p);
+    } else if (p.endAt) {
+      p.left = Math.max(0, p.endAt - now);
+      p.endAt = 0;
+    } else {
+      p.endAt = now + p.left;
+    }
+    updateWidgets();
+  }
+
+  /**
    * @brief  Gestiona la pulsación de un botón.
    *
    * Los botones de página cambian de página aquí mismo; el resto se envía
@@ -786,8 +878,9 @@ Created:  30/11/2026
     }
     if (button.action && button.action.type === 'widget') {
       // Solo «Ahora suena» hace algo en el Mac (play / pausa); el temporizador
-      // se maneja aquí y el resto solo muestran información.
+      // y el pomodoro se manejan aquí y el resto solo muestran información.
       if (button.action.widget === 'timer') { toggleTimer(button); return; }
+      if (button.action.widget === 'pomodoro') { togglePomodoro(button); return; }
       if (button.action.widget !== 'now_playing') { return; }
     }
     if (!socket || socket.readyState !== 1) {
