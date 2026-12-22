@@ -3,7 +3,7 @@
 Name:     ui/editor.js
 Purpose:  Lógica del editor de KLIK en el Mac: páginas, cuadrícula, botones
           y sus acciones, guardado automático y emparejamiento con QR.
-Version:  v0.1.0
+Version:  v0.2.0
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -1337,6 +1337,292 @@ async function resizeGrid(columns, rows) {
   render();
 }
 
+// ---------------------------------------------------------------------------
+// Asistente de la página Apps
+// ---------------------------------------------------------------------------
+
+/** Apps que el asistente propone marcadas la primera vez (nombre del bundle). */
+const SUGGESTED_APPS = ['Safari', 'Finder', 'Music', 'Terminal', 'Mail', 'Calendar', 'Notes', 'System Settings'];
+/** Colores que se reparten, por turnos, entre los botones nuevos de la página Apps. */
+const APP_COLORS = ['teal', 'mint', 'coral', 'amber', 'graphite'];
+/** Tamaños a los que el asistente propone ampliar la botonera, de menor a mayor. */
+const BIGGER_GRIDS = [[6, 6], [8, 6]];
+
+const wizard = { apps: [], chosen: [], firstRun: false, pending: null, observer: null };
+
+/**
+ * @brief  Página Apps de la configuración: la de id «apps» o, si no, la que se llame así.
+ *
+ * @return {Object|undefined} Página, o undefined si no hay ninguna.
+ */
+function appsPage() {
+  return state.config.pages.find((p) => p.id === 'apps') ||
+    state.config.pages.find((p) => p.name.trim().toLowerCase() === 'apps');
+}
+
+/**
+ * @brief  Casillas de la página Apps que pueden ocupar botones de app.
+ *
+ * Son todas menos las que ocupan los botones que no abren una app, que el
+ * asistente deja donde están.
+ *
+ * @return {number} Número de casillas.
+ */
+function appsCapacity() {
+  const { columns, rows } = state.config;
+  const page = appsPage();
+  const taken = page ? page.buttons.filter((b) => b.action.type !== 'app')
+    .reduce((n, b) => n + cellsOf(b).length, 0) : 0;
+  return columns * rows - taken;
+}
+
+/**
+ * @brief  Texto sin acentos y en minúsculas, para buscar.
+ *
+ * @param[in]  text  {string} Texto.
+ * @return {string} Texto normalizado.
+ */
+function fold(text) {
+  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+/**
+ * @brief  Abre el asistente para elegir las apps de la página Apps.
+ *
+ * La primera vez propone marcadas unas cuantas apps habituales; después
+ * parte de las apps que ya tiene la página.
+ *
+ * @param[in]  firstRun  {boolean} true si es el primer arranque de KLIK.
+ */
+async function openAppsWizard(firstRun) {
+  closePops();
+  setConnectOpen(false);
+  wizard.firstRun = firstRun;
+  wizard.pending = null;
+  $('apps-intro').textContent = firstRun
+    ? 'Marca las apps que quieres abrir desde la página Apps del iPad. La Home se queda como viene de serie, y siempre puedes volver aquí con «Elegir apps».'
+    : 'Marca las apps de la página Apps. Los botones que no abren una app se quedan donde están.';
+  $('apps-skip').textContent = firstRun ? 'Ahora no' : 'Cancelar';
+  $('apps-search').value = '';
+  $('apps-limit').classList.add('hidden');
+  $('apps-list').replaceChildren(el('p', 'apps-empty', 'Buscando las apps del Mac…'));
+  $('apps-modal').classList.remove('hidden');
+
+  if (!wizard.apps.length) {
+    try {
+      wizard.apps = (await invoke('installed_apps')).map((a) => ({ name: a.name, label: a.label.normalize('NFC') }));
+    } catch (err) {
+      $('apps-list').replaceChildren(el('p', 'apps-empty', `No se pudieron leer las apps del Mac: ${err}`));
+      return;
+    }
+  }
+  const page = appsPage();
+  const current = page ? page.buttons.filter((b) => b.action.type === 'app' && b.action.name)
+    .sort((a, b) => a.slot - b.slot) : [];
+  // Las apps de la página que no aparecen en la lista (otro nombre, no instaladas) también se ven.
+  for (const b of current) {
+    if (!wizard.apps.some((a) => a.name === b.action.name)) wizard.apps.push({ name: b.action.name, label: b.label || b.action.name });
+  }
+  wizard.apps.sort((a, b) => a.label.localeCompare(b.label, 'es'));
+  const installed = new Set(wizard.apps.map((a) => a.name));
+  wizard.chosen = (firstRun || !page ? SUGGESTED_APPS.filter((n) => installed.has(n)) : current.map((b) => b.action.name))
+    .slice(0, appsCapacity());
+  renderAppsList();
+  $('apps-search').focus();
+}
+
+/**
+ * @brief  Cierra el asistente sin guardar.
+ *
+ * Si es el primer arranque y no hay iPad conectado, abre después la
+ * ventana de conexión, que es el siguiente paso.
+ */
+function closeAppsWizard() {
+  $('apps-modal').classList.add('hidden');
+  if (wizard.firstRun && !$('ipad-chip').classList.contains('on')) setConnectOpen(true);
+  wizard.firstRun = false;
+}
+
+/**
+ * @brief  Pinta la lista de apps del asistente, filtrada por la búsqueda.
+ */
+function renderAppsList() {
+  const list = $('apps-list');
+  const scroll = list.scrollTop;
+  const query = fold($('apps-search').value.trim());
+  const match = (a) => !query || fold(a.label).includes(query) || fold(a.name).includes(query);
+  const suggested = SUGGESTED_APPS.map((n) => wizard.apps.find((a) => a.name === n)).filter((a) => a && match(a));
+  const rest = wizard.apps.filter((a) => !SUGGESTED_APPS.includes(a.name) && match(a));
+
+  if (wizard.observer) wizard.observer.disconnect();
+  // Los iconos se piden al Mac solo cuando la app aparece en pantalla.
+  wizard.observer = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      wizard.observer.unobserve(entry.target);
+      loadAppIcon(entry.target);
+    }
+  }, { root: list, rootMargin: '120px' });
+
+  list.replaceChildren();
+  if (suggested.length) list.append(el('h4', '', 'Sugeridas'), appsGrid(suggested));
+  if (rest.length) list.append(el('h4', '', suggested.length ? 'Todas las apps' : 'Apps'), appsGrid(rest));
+  if (!suggested.length && !rest.length) list.append(el('p', 'apps-empty', `Ninguna app coincide con «${$('apps-search').value.trim()}».`));
+  list.scrollTop = scroll;
+  updateAppsCount();
+}
+
+/**
+ * @brief  Rejilla de apps marcables del asistente.
+ *
+ * @param[in]  apps  {Array<{name: string, label: string}>} Apps que se muestran.
+ * @return {HTMLElement} Rejilla.
+ */
+function appsGrid(apps) {
+  const grid = el('div', 'apps-grid');
+  for (const app of apps) {
+    const item = el('label', 'app-item');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = wizard.chosen.includes(app.name);
+    box.onchange = () => toggleApp(app, box);
+    const img = el('img', 'app-icon');
+    img.alt = '';
+    img.draggable = false;
+    img.dataset.app = app.name;
+    wizard.observer.observe(img);
+    const mark = el('span', 'app-check');
+    mark.append(symbolSvg('check'));
+    item.append(box, img, el('span', 'app-name', app.label), mark);
+    grid.append(item);
+  }
+  return grid;
+}
+
+/**
+ * @brief  Pone el icono real de una app en la lista del asistente.
+ *
+ * Usa la misma caché que los botones de la cuadrícula.
+ *
+ * @param[in]  img  {HTMLImageElement} Imagen con el nombre de la app en data-app.
+ */
+function loadAppIcon(img) {
+  const name = img.dataset.app;
+  const cached = appIcons.get(name);
+  if (cached) { img.src = cached; return; }
+  if (cached === false) return;
+  invoke('app_icon', { name, alt: [] })
+    .then((url) => {
+      if (!appIcons.has(name) || appIcons.get(name) === null) appIcons.set(name, url || false);
+      if (url) img.src = url;
+    })
+    .catch(() => {});
+}
+
+/**
+ * @brief  Marca o desmarca una app; si ya no hay sitio, explica cómo hacerlo.
+ *
+ * @param[in]  app  {Object} App de la lista.
+ * @param[in]  box  {HTMLInputElement} Casilla que se ha pulsado.
+ */
+function toggleApp(app, box) {
+  if (!box.checked) {
+    wizard.chosen = wizard.chosen.filter((n) => n !== app.name);
+    $('apps-limit').classList.add('hidden');
+    updateAppsCount();
+    return;
+  }
+  if (wizard.chosen.length >= appsCapacity()) {
+    box.checked = false;
+    wizard.pending = app.name;
+    showAppsLimit();
+    return;
+  }
+  wizard.chosen.push(app.name);
+  updateAppsCount();
+}
+
+/**
+ * @brief  Avisa de que la página Apps está llena y ofrece ampliar la botonera.
+ */
+function showAppsLimit() {
+  const { columns, rows } = state.config;
+  const capacity = appsCapacity();
+  const bigger = BIGGER_GRIDS.find(([c, r]) => c >= columns && r >= rows && c * r > columns * rows);
+  let text = `La página Apps tiene ${capacity} casillas y ya están todas elegidas. `;
+  text += bigger
+    ? `Amplía la botonera a ${bigger[0]} × ${bigger[1]} o, al terminar, crea otra página en el editor para el resto.`
+    : 'Al terminar, crea otra página en el editor para el resto.';
+  $('apps-limit-text').textContent = text;
+  const grow = $('apps-grow');
+  grow.classList.toggle('hidden', !bigger);
+  if (bigger) {
+    grow.textContent = `Ampliar a ${bigger[0]} × ${bigger[1]}`;
+    grow.title = 'Cambia la botonera de todas las páginas; los botones de la Home no se mueven';
+    grow.onclick = async () => {
+      await resizeGrid(bigger[0], bigger[1]);
+      if (wizard.pending && !wizard.chosen.includes(wizard.pending)) wizard.chosen.push(wizard.pending);
+      wizard.pending = null;
+      $('apps-limit').classList.add('hidden');
+      renderAppsList();
+    };
+  }
+  $('apps-limit').classList.remove('hidden');
+}
+
+/**
+ * @brief  Actualiza el contador «n de m» y el botón Guardar del asistente.
+ */
+function updateAppsCount() {
+  const n = wizard.chosen.length;
+  $('apps-count').textContent = `${n} de ${appsCapacity()} casillas`;
+}
+
+/**
+ * @brief  Guarda las apps elegidas en la página Apps.
+ *
+ * Los botones que no abren una app se quedan en su casilla. Las apps se
+ * colocan, en el orden en que se marcaron, en las casillas libres. Las que
+ * ya estaban conservan su color y su icono; las nuevas reciben un color
+ * por turnos. Si no hay página Apps, se crea.
+ */
+function saveApps() {
+  let page = appsPage();
+  if (!page) {
+    page = { id: 'apps', name: 'Apps', buttons: [] };
+    state.config.pages.push(page);
+  }
+  const others = page.buttons.filter((b) => b.action.type !== 'app');
+  const previous = new Map(page.buttons.filter((b) => b.action.type === 'app').map((b) => [b.action.name, b]));
+  const used = new Set();
+  for (const b of others) for (const cell of cellsOf(b)) used.add(cell);
+  const buttons = [...others];
+  let free = 0;
+  wizard.chosen.forEach((name, i) => {
+    while (used.has(free)) free++;
+    const app = wizard.apps.find((a) => a.name === name);
+    const button = previous.get(name) || {
+      id: uid('b'),
+      label: app ? app.label : name,
+      icon: { kind: 'app' },
+      color: APP_COLORS[i % APP_COLORS.length],
+      action: { type: 'app', name },
+    };
+    button.slot = free;
+    delete button.w;
+    delete button.h;
+    used.add(free);
+    buttons.push(button);
+  });
+  page.buttons = buttons;
+  state.pageId = page.id;
+  state.slot = null;
+  state.pageEdit = false;
+  scheduleSave();
+  render();
+  closeAppsWizard();
+}
+
 /**
  * @brief  Pide al backend la URL de conexión y pinta el QR.
  */
@@ -1484,8 +1770,20 @@ async function init() {
   };
   $('templates-pop').onclick = (e) => e.stopPropagation();
   document.addEventListener('click', closePops);
+  $('apps-icon').append(symbolSvg('app-window'));
+  $('apps-close').append(symbolSvg('x'));
+  $('apps-btn').onclick = () => openAppsWizard(false);
+  $('apps-close').onclick = closeAppsWizard;
+  $('apps-skip').onclick = closeAppsWizard;
+  $('apps-save').onclick = saveApps;
+  $('apps-search').oninput = renderAppsList;
+  $('apps-modal').onclick = (e) => { if (e.target === $('apps-modal')) closeAppsWizard(); };
+  window.__TAURI__.app.getVersion().then((v) => { $('version').textContent = `KLIK v${v}`; }).catch(() => {});
+
+  // La primera vez que se abre KLIK, el asistente de Apps va antes que la conexión.
+  if (await invoke('take_first_run')) openAppsWizard(true);
   // Sin iPad conectado al abrir KLIK, se muestra directamente el QR.
-  if (!$('ipad-chip').classList.contains('on')) setConnectOpen(true);
+  else if (!$('ipad-chip').classList.contains('on')) setConnectOpen(true);
 
   $('regenerate').onclick = () => regenerateConnection(
     'Se desconectará el iPad y se generará un código nuevo que tendrás que volver a escanear. ¿Continuar?');
@@ -1511,11 +1809,12 @@ async function init() {
   };
   $('renew').onclick = () => regenerateConnection('El código actual dejará de valer. ¿Renovarlo?');
   document.addEventListener('keydown', (e) => {
-    if (e.target.tagName === 'INPUT') return;
+    if (e.target.tagName === 'INPUT' && e.target.id !== 'apps-search') return;
     if (e.key !== 'Escape') return;
     // Escape cierra primero lo que esté abierto encima y, si no hay nada, deselecciona.
     if (!$('board-pop').classList.contains('hidden') || !$('templates-pop').classList.contains('hidden')) return closePops();
     if (!$('connect-modal').classList.contains('hidden')) return setConnectOpen(false);
+    if (!$('apps-modal').classList.contains('hidden')) return closeAppsWizard();
     closeInspector();
   });
 }

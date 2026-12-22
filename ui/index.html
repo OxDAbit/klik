@@ -4,7 +4,7 @@
 Name:     ui/index.html
 Purpose:  Ventana de KLIK en el Mac: editor de páginas y botones, y datos
           para emparejar el iPad con un código QR.
-Version:  v0.1.0
+Version:  v0.2.0
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -40,6 +40,9 @@ Created:  30/11/2026
       <ul class="pages" id="pages"></ul>
 
       <div class="side-foot">
+        <button class="chip" id="apps-btn" title="Elegir las apps de la página Apps">
+          <span class="chip-icon" id="apps-icon"></span><span class="chip-label">Elegir apps</span>
+        </button>
         <div class="pop-wrap">
           <button class="chip" id="board-btn" title="Ajustes de la botonera" aria-expanded="false">
             <span class="chip-icon" id="board-icon"></span><span class="chip-label">Botonera</span>
@@ -126,8 +129,29 @@ Created:  30/11/2026
     </div>
   </div>
 
+  <div class="modal hidden" id="apps-modal">
+    <div class="modal-box apps-box" role="dialog" aria-labelledby="apps-title">
+      <div class="modal-head">
+        <h3 id="apps-title">¿Qué apps quieres en el iPad?</h3>
+        <button class="icon-btn" id="apps-close" title="Cerrar" aria-label="Cerrar"></button>
+      </div>
+      <p class="apps-intro" id="apps-intro"></p>
+      <input type="search" id="apps-search" placeholder="Buscar app" aria-label="Buscar app" autocomplete="off" spellcheck="false">
+      <div class="apps-list" id="apps-list"></div>
+      <div class="apps-limit hidden" id="apps-limit" role="status">
+        <p id="apps-limit-text"></p>
+        <button class="ghost hidden" id="apps-grow"></button>
+      </div>
+      <div class="apps-foot">
+        <span class="apps-count" id="apps-count"></span>
+        <button class="ghost" id="apps-skip">Cancelar</button>
+        <button class="primary" id="apps-save">Guardar</button>
+      </div>
+    </div>
+  </div>
+
   <footer class="foot">
-    <span>KLIK v0.1.0</span>
+    <span id="version">KLIK</span>
     <span class="by">by <img src="isotipo.svg" alt="" width="14" height="14"> <b>0xDA</b> bit · <i>Del boceto al plato</i></span>
   </footer>
 

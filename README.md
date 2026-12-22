@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Versión 0.1.1" src="https://img.shields.io/badge/versi%C3%B3n-0.1.1-f3e5ab?style=flat-square&labelColor=1c3f6e">
+  <img alt="Versión 0.2.0" src="https://img.shields.io/badge/versi%C3%B3n-0.2.0-f3e5ab?style=flat-square&labelColor=1c3f6e">
   <img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-f3e5ab?style=flat-square&labelColor=1c3f6e">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-f3e5ab?style=flat-square&labelColor=1c3f6e&logo=tauri&logoColor=efebe4">
   <img alt="Rust" src="https://img.shields.io/badge/Rust-backend-f3e5ab?style=flat-square&labelColor=1c3f6e&logo=rust&logoColor=efebe4">
@@ -51,7 +51,7 @@ Básicamente el Mac se encarga de levantar una web por la red local, el iPad la 
 
 Con KLIK instalado (ver [Instalación](#instalación)):
 
-1. En la «K» de la barra de menús, elige **Conectar iPad…**.
+1. La primera vez que abres KLIK, el editor aparece solo con el asistente de **Apps** (ver [Elegir apps](#elegir-apps)). Después, en la «K» de la barra de menús, elige **Conectar iPad…**.
 2. Escanea el QR con la cámara del iPad (en la misma red wifi) y abre el enlace en Safari.
 3. En Safari, pulsa Compartir → «Añadir a pantalla de inicio» para usar KLIK a pantalla completa, como una app.
 4. La primera vez que uses un atajo, macOS pedirá permiso de **Accesibilidad** para KLIK (Ajustes del Sistema → Privacidad y seguridad → Accesibilidad). Al conectar el iPad, permite también las conexiones entrantes si macOS lo pregunta.
@@ -60,6 +60,16 @@ Con KLIK instalado (ver [Instalación](#instalación)):
 <p align="center">
   <img src="assets/screenshots/editor.png" alt="Editor de KLIK en el Mac: lista de páginas, vista previa de la botonera y botones Botonera y Plantillas en el lateral" width="896">
 </p>
+
+### Elegir apps
+
+La página **Apps** del iPad lleva las apps que tú elijas. La primera vez que abres KLIK, el editor se abre solo con un asistente para elegirlas; la Home se queda como viene de serie.
+
+- Aparecen todas las apps del Mac, con su icono y un buscador. Arriba están las sugeridas (Safari, Finder, Música, Terminal, Mail, Calendario, Notas y Ajustes del Sistema), ya marcadas.
+- Las apps se colocan en la página Apps en el orden en que las marcas, cada una con un color.
+- Caben tantas como casillas tenga la botonera (20 en la de 5 × 4). Al pasarte, el asistente te ofrece ampliar la botonera a 6 × 6 (o a 8 × 6): cambia en todas las páginas, pero los botones de la Home no se mueven. También puedes crear otra página en el editor para el resto.
+- Para cambiarlas más tarde, pulsa **Elegir apps** en el lateral del editor. Las apps que ya estaban conservan su color e icono, y los botones de la página que no abren una app se quedan donde están.
+- Con **Ahora no** se mantienen las apps de serie (Terminal, Safari, Finder y Música).
 
 ### Perfiles
 
