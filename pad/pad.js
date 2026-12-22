@@ -5,7 +5,7 @@ Purpose:  Lógica de la botonera del iPad: se conecta al Mac por WebSocket,
           pinta las páginas de botones, envía cada pulsación y cambia de
           página al deslizar el dedo en horizontal. Escrito en
           ES5 para que funcione en Safari de iPads antiguos.
-Version:  v0.1.0
+Version:  v0.1.1
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -175,11 +175,26 @@ Created:  30/11/2026
 
     socket.onclose = function () {
       clearInterval(pingTimer);
+      forgetStatus();
       if (stopped || !readToken()) { return; }
       setStatus('off', 'Sin conexión');
       setTimeout(function () { connect(token); }, retryDelay);
       retryDelay = Math.min(retryDelay * 2, 15000);
     };
+  }
+
+  /**
+   * @brief  Olvida el estado del Mac al perder la conexión.
+   *
+   * Sin conexión, el iPad no sabe qué apps siguen abiertas: en lugar de
+   * mostrar el último estado (que se queda viejo si se cierra una app o
+   * KLIK), apaga los botones de app y de web y vacía los widgets hasta
+   * que el Mac vuelva a mandar su estado al reconectar.
+   */
+  function forgetStatus() {
+    macStatus = { open: [], web: [], playing: false, widgets: {} };
+    applyStatus();
+    updateWidgets();
   }
 
   /**
