@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Versión 0.2.1" src="https://img.shields.io/badge/versi%C3%B3n-0.2.1-f3e5ab?style=flat-square&labelColor=1c3f6e">
+  <img alt="Versión 0.3.0" src="https://img.shields.io/badge/versi%C3%B3n-0.3.0-f3e5ab?style=flat-square&labelColor=1c3f6e">
   <img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-f3e5ab?style=flat-square&labelColor=1c3f6e">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-f3e5ab?style=flat-square&labelColor=1c3f6e&logo=tauri&logoColor=efebe4">
   <img alt="Rust" src="https://img.shields.io/badge/Rust-backend-f3e5ab?style=flat-square&labelColor=1c3f6e&logo=rust&logoColor=efebe4">
@@ -129,13 +129,14 @@ Un widget muestra información en lugar de un icono. Para que no se confunda con
 | **Ahora suena** | Carátula y progreso de lo que suena en Música o Spotify; con 2 × 2 o más, también título, artista y tiempos. | Pausa o reanuda. |
 | **Sistema del Mac** | Uso de CPU, memoria y batería, cada uno con su barra. | Nada. |
 | **Temporizador** | Cuenta atrás de los minutos que elijas (de 1 a 600). | Empieza o pausa; al acabar, el botón late hasta que lo tocas y vuelve al principio. |
-| **Pomodoro** | Una secuencia de vueltas, cada una con su enfoque y su descanso; tras la última, vuelve a empezar. Muestra la fase («Enfoque 2/4», «Descanso», «Descanso largo» si es el más largo) y en el descanso se pone verde menta. | Empieza o pausa; al acabar cada fase, el widget late y al tocarlo empieza la siguiente. |
+| **Pomodoro** | Una secuencia de vueltas, cada una con su enfoque y su descanso; tras la última, vuelve a empezar. Muestra la fase («Enfoque 2/4», «Descanso», «Descanso largo» si es el más largo) y en el descanso se pone verde menta. | Empieza o pausa; al acabar cada fase suena un aviso en el iPad, el widget late y el borde de la pantalla parpadea (rojo tras el enfoque, verde azulado tras el descanso) hasta que lo tocas para empezar la siguiente. |
 
 - El clima sale de [Open-Meteo](https://open-meteo.com), un servicio gratuito sin cuenta. KLIK le envía solo la posición redondeada a unos 1 km y la consulta cada 15 minutos.
 - La primera vez que uses el widget de clima, macOS pide permiso de **Localización** para KLIK. Sin él, el widget lo indica en lugar de la temperatura.
 - «Ahora suena» usa el mismo permiso de **Automatización** que Play / Pausa.
 - KLIK solo lee lo que necesitan los widgets que tienes en la botonera: sin widget de clima no pide la ubicación.
 - La secuencia del pomodoro se edita en **Secuencia**: una fila por vuelta con sus minutos de enfoque (de 1 a 120) y de descanso (de 1 a 60), de 1 a 8 vueltas. De serie trae tres vueltas de 25 + 5 y una de 25 + 15.
+- El aviso del pomodoro suena en el iPad si no está en silencio y KLIK está en pantalla. Safari solo deja sonar después de un toque, así que el sonido queda listo al tocar el pomodoro para empezar.
 
 ### Botones grandes
 
