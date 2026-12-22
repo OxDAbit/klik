@@ -3,7 +3,7 @@
 Name:     src-tauri/src/config.rs
 Purpose:  Modelo de datos de KLIK (páginas, botones y acciones) y su
           persistencia en disco como JSON dentro de la carpeta de la app.
-Version:  v0.1.0
+Version:  v0.2.1
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -531,15 +531,33 @@ impl Config {
 }
 
 /**
- * @brief  Comprueba que un nombre de imagen es de los que genera KLIK.
+ * @brief  Comprueba que un nombre de imagen es seguro.
  *
- * Solo se aceptan 32 caracteres hexadecimales seguidos de ".png", para que
- * nadie pueda pedir otros archivos del disco a través del servidor.
+ * Acepta los nombres que genera KLIK (32 caracteres hexadecimales) y los
+ * nombres legibles puestos a mano, como «proxmox.png»: de 1 a 64 letras
+ * ASCII, números, «-» o «_», seguidos de «.png». Sin barras ni puntos, para
+ * que nadie pueda pedir otros archivos del disco a través del servidor.
  *
  * @param[in]  file  Nombre del archivo.
  * @return bool true si el nombre es válido.
  */
 pub fn is_image_name(file: &str) -> bool {
+    file.strip_suffix(".png").is_some_and(|stem| {
+        (1..=64).contains(&stem.len())
+            && stem.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    })
+}
+
+/**
+ * @brief  Comprueba que un nombre de imagen es de los que genera KLIK.
+ *
+ * Son la huella del contenido (32 caracteres hexadecimales) más «.png»: su
+ * contenido no cambia nunca y KLIK puede borrarlas cuando ya no se usan.
+ *
+ * @param[in]  file  Nombre del archivo.
+ * @return bool true si el nombre lo generó KLIK.
+ */
+pub fn is_generated_image_name(file: &str) -> bool {
     file.strip_suffix(".png")
         .is_some_and(|stem| stem.len() == 32 && stem.chars().all(|c| c.is_ascii_hexdigit()))
 }
@@ -644,6 +662,14 @@ mod tests {
         assert!(is_image_name("0123456789abcdef0123456789abcdef.png"));
         assert!(!is_image_name("../config.json"));
         assert!(!is_image_name("0123456789abcdef0123456789abcdef.jpg"));
+        assert!(is_image_name("proxmox.png"));
+        assert!(is_image_name("mi_icono-2.png"));
+        assert!(!is_image_name(".png"));
+        assert!(!is_image_name("a/b.png"));
+        assert!(!is_image_name("a.b.png"));
+        assert!(!is_image_name(&format!("{}.png", "a".repeat(65))));
+        assert!(is_generated_image_name("0123456789abcdef0123456789abcdef.png"));
+        assert!(!is_generated_image_name("proxmox.png"));
     }
 
     #[test]

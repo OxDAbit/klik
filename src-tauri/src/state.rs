@@ -6,7 +6,7 @@ Purpose:  Estado compartido entre la ventana del Mac y el servidor del iPad:
           avisos de cambios. El perfil público vive en la carpeta de KLIK;
           un perfil personal, en una carpeta elegida por el usuario (por
           ejemplo, dentro de un repositorio privado).
-Version:  v0.2.0
+Version:  v0.2.1
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -318,7 +318,8 @@ impl AppState {
     /**
      * @brief  Borra las imágenes que ya no usa ningún botón.
      *
-     * Conserva las de menos de una hora, por si el editor acaba de subir una
+     * Solo borra las que generó KLIK; las de nombre legible puestas a mano
+     * se respetan. Conserva las de menos de una hora, por si el editor acaba de subir una
      * y aún no ha guardado la configuración que la usa.
      *
      * @param[in]  in_use  Nombres de las imágenes que siguen en uso.
@@ -333,7 +334,7 @@ impl AppState {
                 .ok()
                 .and_then(|t| t.elapsed().ok())
                 .is_some_and(|age| age.as_secs() < 3600);
-            if config::is_image_name(&name) && !recent && !in_use.contains(&name) {
+            if config::is_generated_image_name(&name) && !recent && !in_use.contains(&name) {
                 let _ = std::fs::remove_file(entry.path());
             }
         }

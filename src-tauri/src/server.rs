@@ -5,7 +5,7 @@ Purpose:  Servidor HTTP y WebSocket de la red local. Sirve la web del iPad
           (incrustada en el binario) y recibe las pulsaciones de los botones.
           El iPad solo envía identificadores: la acción se busca siempre en
           la configuración del Mac y nunca se acepta desde la red.
-Version:  v0.1.0
+Version:  v0.2.1
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -274,25 +274,44 @@ fn etag_of(bytes: &[u8]) -> String {
 /**
  * @brief  Devuelve una imagen propia de un botón.
  *
- * @param[in]  query  Token y nombre del archivo.
+ * @param[in]  query    Token y nombre del archivo.
+ * @param[in]  headers  Cabeceras de la petición, para el ETag.
  * @param[in]  state  Estado compartido de KLIK.
  * @return Response con el PNG, un 401 sin token válido o un 404.
  */
-async fn image(Query(query): Query<ImageQuery>, State(state): State<Shared>) -> Response {
+async fn image(
+    Query(query): Query<ImageQuery>,
+    headers: HeaderMap,
+    State(state): State<Shared>,
+) -> Response {
     if !state.token_matches(&query.t) {
         return (StatusCode::UNAUTHORIZED, "Token incorrecto").into_response();
     }
-    match state.read_image(&query.file) {
-        Some(png) => (
-            [
-                (header::CONTENT_TYPE, "image/png"),
-                (header::CACHE_CONTROL, "max-age=31536000, immutable"),
-            ],
-            png,
-        )
-            .into_response(),
-        None => (StatusCode::NOT_FOUND, "No encontrado").into_response(),
+    let Some(png) = state.read_image(&query.file) else {
+        return (StatusCode::NOT_FOUND, "No encontrado").into_response();
+    };
+    // Las de KLIK llevan la huella en el nombre y no cambian nunca.
+    if crate::config::is_generated_image_name(&query.file) {
+        let cache = [
+            (header::CONTENT_TYPE, "image/png"),
+            (header::CACHE_CONTROL, "max-age=31536000, immutable"),
+        ];
+        return (cache, png).into_response();
     }
+    // Las de nombre legible pueden cambiar de contenido: se revalidan.
+    let etag = etag_of(&png);
+    let cache = [
+        (header::ETAG, etag.clone()),
+        (header::CACHE_CONTROL, "no-cache".to_string()),
+    ];
+    let unchanged = headers
+        .get(header::IF_NONE_MATCH)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.split(',').any(|tag| tag.trim() == etag));
+    if unchanged {
+        return (StatusCode::NOT_MODIFIED, cache).into_response();
+    }
+    (cache, [(header::CONTENT_TYPE, "image/png")], png).into_response()
 }
 
 /**

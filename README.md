@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Versión 0.2.0" src="https://img.shields.io/badge/versi%C3%B3n-0.2.0-f3e5ab?style=flat-square&labelColor=1c3f6e">
+  <img alt="Versión 0.2.1" src="https://img.shields.io/badge/versi%C3%B3n-0.2.1-f3e5ab?style=flat-square&labelColor=1c3f6e">
   <img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-f3e5ab?style=flat-square&labelColor=1c3f6e">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-f3e5ab?style=flat-square&labelColor=1c3f6e&logo=tauri&logoColor=efebe4">
   <img alt="Rust" src="https://img.shields.io/badge/Rust-backend-f3e5ab?style=flat-square&labelColor=1c3f6e&logo=rust&logoColor=efebe4">
@@ -37,7 +37,9 @@ Básicamente el Mac se encarga de levantar una web por la red local, el iPad la 
 - **HomeKit y Atajos**: lanza cualquier atajo de la app Atajos. Para controlar un accesorio de HomeKit, crea un atajo con «Controlar Casa» y asígnalo a un botón.
 - **Páginas**: varias páginas de botones. En el iPad se pasa de una a otra deslizando el dedo en horizontal, o con botones que saltan a una página concreta.
 - **Editor en el Mac**: cuadrícula configurable (hasta 8×6), colores de marca o uno libre, arrastrar y soltar, y botón para probar cada acción sin el iPad.
-- **Iconos al estilo macOS**: cada botón lleva un símbolo (143 iconos de [Lucide](https://lucide.dev) con buscador en castellano), el icono real de la app o una imagen propia.
+- **Asistente de Apps**: la primera vez, KLIK lista las apps instaladas en el Mac, propone las más habituales y monta con ellas la página Apps. Se vuelve a abrir desde **Elegir apps** en el editor.
+- **En tu idioma**: el menú de la app sale en español o en inglés, según el idioma del Mac.
+- **Iconos al estilo macOS**: cada botón lleva un símbolo (143 iconos de [Lucide](https://lucide.dev) con buscador en castellano), el icono real de la app o una imagen propia (con nombre legible, como `proxmox.png`, si editas el perfil a mano).
 - **Plantillas**: cuatro estilos para la botonera (Filamento, Cianotipo, Placa y Cuaderno). Cada una marca a su manera qué apps están abiertas.
 - **Widgets**: fecha y hora, clima, lo que suena en Música o Spotify, uso del Mac (CPU, memoria y batería), temporizador y pomodoro.
 - **Botones de varios tamaños**: cualquier botón o widget puede ocupar varias casillas; en el editor se agranda arrastrando su esquina.
@@ -81,6 +83,8 @@ Puedes guardar tu propia botonera en un **perfil personal**, en cualquier carpet
 2. Si la carpeta está vacía, KLIK guarda en ella tu configuración actual (`config.json` e `images/`).
 3. Desde entonces, lo que cambies en el editor se guarda en esa carpeta, lista para versionarla con git.
 4. **Perfil → Usar perfil público** vuelve a la botonera de serie sin borrar nada.
+
+Las imágenes que subes desde el editor se guardan en `images/` con un nombre que genera KLIK. Si editas el perfil a mano, puedes darles un nombre legible, como `proxmox.png` (letras, números, `-` y `_`, terminado en `.png`), y usarlo en `config.json`. KLIK nunca borra las imágenes con nombre legible, y el iPad comprueba si han cambiado cada vez que las carga.
 
 La ruta del perfil se recuerda en `~/Library/Application Support/com.oxdabit.klik/settings.json`. El token de emparejamiento y la caché de iconos se quedan siempre en esa carpeta local, nunca en el perfil.
 
