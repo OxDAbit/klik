@@ -6,7 +6,7 @@ Purpose:  Estado compartido entre la ventana del Mac y el servidor del iPad:
           avisos de cambios. El perfil público vive en la carpeta de KLIK;
           un perfil personal, en una carpeta elegida por el usuario (por
           ejemplo, dentro de un repositorio privado).
-Version:  v0.0.7
+Version:  v0.2.0
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -15,7 +15,7 @@ Created:  30/11/2026
 use crate::config::{self, Config};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
 use tauri::{AppHandle, Emitter};
 use crate::status::Status;
@@ -58,6 +58,9 @@ pub struct AppState {
     pub status: watch::Sender<Status>,
     /// Pide revisar el estado ya, tras pulsar un botón.
     pub status_kick: Notify,
+    /// true si KLIK arranca por primera vez (sin perfil personal ni config.json
+    /// público): el editor se abre solo con el asistente de la vista Apps.
+    pub first_run: AtomicBool,
 }
 
 /// Perfil en uso: de dónde se leen y dónde se guardan páginas e imágenes.
@@ -131,6 +134,7 @@ impl AppState {
             .and_then(|t| serde_json::from_str(&t).ok())
             .unwrap_or_default();
         let chosen = settings.profile_dir.filter(|d| d.is_dir());
+        let first_run = chosen.is_none() && !profile_at(&dir, None).config_path.exists();
         let (profile, config) = match chosen.clone().map(|d| (profile_at(&dir, Some(d.clone())), d)) {
             Some((p, _)) => match load_strict(&p.config_path) {
                 Ok(c) => (p, c),
@@ -163,6 +167,7 @@ impl AppState {
             token_path,
             status: watch::Sender::new(Status::default()),
             status_kick: Notify::new(),
+            first_run: AtomicBool::new(first_run),
         })
     }
 

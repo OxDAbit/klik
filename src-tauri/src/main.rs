@@ -3,13 +3,14 @@
 Name:     src-tauri/src/main.rs
 Purpose:  Punto de entrada de KLIK. Arranca la ventana del editor en el Mac
           y el servidor de red local que usa el iPad como botonera.
-Version:  v0.1.0
+Version:  v0.2.0
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
 */
 
 mod actions;
+mod appmenu;
 mod appicons;
 mod commands;
 mod config;
@@ -30,23 +31,30 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
  * servidor del iPad y el editor solo se abre desde ese menú. Al cerrar la
  * ventana se oculta y el servidor sigue funcionando. En las compilaciones
  * de distribución se registra para abrirse al iniciar sesión la primera vez.
+ * El menú de la app sale en el idioma del Mac.
  */
 fn main() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
         .plugin(tauri_plugin_dialog::init())
+        .menu(appmenu::build)
         .setup(|app| {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             let dir = app.path().app_config_dir()?;
             let (listener, port) = server::bind()?;
             let state = AppState::new(app.handle().clone(), dir, port);
+            let first_run = state.first_run.load(std::sync::atomic::Ordering::SeqCst);
             app.manage(state.clone());
             tauri::async_runtime::spawn(server::serve(listener, state.clone()));
             tauri::async_runtime::spawn(widgets::weather_loop(state.clone()));
             tauri::async_runtime::spawn(status::watch(state));
             tray::build(app.handle())?;
             tray::set_dev_icon();
+            // La primera vez, el editor se abre solo para elegir las apps.
+            if first_run {
+                tray::show_window(app.handle());
+            }
             enable_autostart_once(app.handle(), &app.path().app_config_dir()?);
             println!("[klik] servidor del iPad en el puerto {port}");
             Ok(())
@@ -70,6 +78,8 @@ fn main() {
             commands::list_shortcuts,
             commands::save_image,
             commands::image_data,
+            commands::take_first_run,
+            commands::installed_apps,
         ])
         .build(tauri::generate_context!())
         .expect("no se pudo iniciar KLIK");

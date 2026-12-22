@@ -4,7 +4,7 @@ Name:     src-tauri/src/commands.rs
 Purpose:  Comandos que la ventana del Mac (el editor) invoca en el backend:
           leer y guardar la configuración, datos de conexión con QR, probar
           un botón y regenerar el token de emparejamiento.
-Version:  v0.0.8
+Version:  v0.2.0
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -146,6 +146,30 @@ pub async fn app_icon(
     Ok(png.map(|bytes| {
         format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes))
     }))
+}
+
+/**
+ * @brief  Dice si es el primer arranque de KLIK, y lo olvida.
+ *
+ * El editor lo pregunta al abrirse para mostrar el asistente de la vista
+ * Apps una sola vez.
+ *
+ * @param[in]  state  Estado compartido de KLIK.
+ * @return bool true solo la primera vez que se pregunta en un primer arranque.
+ */
+#[tauri::command]
+pub fn take_first_run(state: State<'_, Shared>) -> bool {
+    state.first_run.swap(false, std::sync::atomic::Ordering::SeqCst)
+}
+
+/**
+ * @brief  Apps instaladas en el Mac, para el asistente de la vista Apps.
+ *
+ * @return Result con las apps ordenadas por nombre visible.
+ */
+#[tauri::command]
+pub async fn installed_apps() -> Result<Vec<appicons::InstalledApp>, String> {
+    tauri::async_runtime::spawn_blocking(appicons::installed_apps).await.map_err(|e| e.to_string())
 }
 
 /**

@@ -4,12 +4,15 @@ Name:     src-tauri/src/appicons.rs
 Purpose:  Obtiene el icono real de una aplicación del Mac (el mismo que
           muestra el Finder) como PNG de 256 px y lo guarda en caché, para
           los botones de «Abrir aplicación» que no llevan emoji.
-Version:  v0.0.8
+          También lista las apps instaladas para el asistente de Apps.
+Version:  v0.2.0
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  01/12/2026
 -------------------------------------------------------------------------------
 */
 
+use serde::Serialize;
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -96,6 +99,106 @@ pub fn find_app(name: &str) -> Option<String> {
         .filter(|p| !p.is_empty())
 }
 
+/// App instalada, tal como la ofrece el asistente de la vista Apps.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct InstalledApp {
+    /// Nombre del bundle sin «.app»: el que se guarda en el botón y usa «open -a».
+    pub name: String,
+    /// Nombre visible en el idioma del Mac (p. ej. «Música» para Music.app),
+    /// con los acentos tal como los da Spotlight (descompuestos).
+    pub label: String,
+}
+
+/**
+ * @brief  Apps instaladas en las carpetas de aplicaciones del Mac.
+ *
+ * Recorre las mismas carpetas que find_app y un nivel de subcarpetas (las
+ * apps que se instalan dentro de una carpeta propia). Cada nombre aparece
+ * una vez, con el de la primera carpeta en que se encuentra. KLIK no se
+ * incluye.
+ *
+ * @return Vec<InstalledApp> ordenado por nombre visible.
+ */
+pub fn installed_apps() -> Vec<InstalledApp> {
+    let home = std::env::var("HOME").unwrap_or_default();
+    let dirs = [
+        "/Applications".to_string(),
+        "/System/Applications".to_string(),
+        "/System/Applications/Utilities".to_string(),
+        "/Applications/Utilities".to_string(),
+        format!("{home}/Applications"),
+    ];
+    let mut seen = BTreeSet::new();
+    let mut paths: Vec<(String, PathBuf)> = Vec::new();
+    // El Finder no está en las carpetas de aplicaciones, pero es de las más usadas.
+    let finder = PathBuf::from("/System/Library/CoreServices/Finder.app");
+    let mut add = |path: PathBuf, paths: &mut Vec<(String, PathBuf)>| {
+        let Some(stem) = path.file_stem().map(|s| s.to_string_lossy().into_owned()) else { return };
+        // Fuera KLIK y los desinstaladores, que no tiene sentido abrir desde el iPad.
+        let lower = stem.to_lowercase();
+        let uninstaller = ["uninstall", "desinstal", "eliminar "].iter().any(|w| lower.contains(w));
+        if stem.starts_with('.') || stem == "KLIK" || uninstaller || !seen.insert(stem.clone()) {
+            return;
+        }
+        paths.push((stem, path));
+    };
+    if finder.exists() {
+        add(finder, &mut paths);
+    }
+    for dir in &dirs {
+        let Ok(entries) = fs::read_dir(dir) else { continue };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().is_some_and(|e| e == "app") {
+                add(path, &mut paths);
+            } else if path.is_dir() && !path.ends_with("Utilities") {
+                for inner in fs::read_dir(&path).into_iter().flatten().flatten() {
+                    if inner.path().extension().is_some_and(|e| e == "app") {
+                        add(inner.path(), &mut paths);
+                    }
+                }
+            }
+        }
+    }
+    let labels = display_names(paths.iter().map(|(_, p)| p.as_path()));
+    let mut apps: Vec<InstalledApp> = paths
+        .into_iter()
+        .enumerate()
+        .map(|(i, (name, _))| {
+            let label = labels.get(i).filter(|l| !l.is_empty()).cloned().unwrap_or_else(|| name.clone());
+            InstalledApp { name, label }
+        })
+        .collect();
+    apps.sort_by_key(|a| a.label.to_lowercase());
+    apps
+}
+
+/**
+ * @brief  Nombres visibles de varias apps con una sola llamada a mdls.
+ *
+ * @param[in]  paths  Rutas de los .app.
+ * @return Vec<String> con un nombre por ruta, sin «.app»; vacío si Spotlight no lo sabe.
+ */
+fn display_names<'a>(paths: impl Iterator<Item = &'a Path>) -> Vec<String> {
+    let paths: Vec<&Path> = paths.collect();
+    if paths.is_empty() {
+        return Vec::new();
+    }
+    let output = Command::new("mdls").args(["-name", "kMDItemDisplayName", "-raw"]).args(&paths).output();
+    let Ok(output) = output else { return vec![String::new(); paths.len()] };
+    let names: Vec<String> = String::from_utf8_lossy(&output.stdout)
+        .split('\0')
+        .map(|n| {
+            let n = n.trim();
+            if n == "(null)" { String::new() } else { n.strip_suffix(".app").unwrap_or(n).to_string() }
+        })
+        .collect();
+    if names.len() < paths.len() {
+        return vec![String::new(); paths.len()];
+    }
+    names
+}
+
 /**
  * @brief  Icono PNG de la primera app con icono de una lista.
  *
@@ -158,4 +261,25 @@ fn render_icon(path: &str) -> Option<Vec<u8>> {
 #[cfg(not(target_os = "macos"))]
 fn render_icon(_path: &str) -> Option<Vec<u8>> {
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::installed_apps;
+
+    /// Depende de las apps del Mac en el que se ejecuta: `cargo test -- --ignored`.
+    #[test]
+    #[ignore]
+    fn apps_instaladas_del_mac() {
+        let apps = installed_apps();
+        println!("{} apps", apps.len());
+        for a in apps.iter().take(400) {
+            println!("{} | {}", a.name, a.label);
+        }
+        assert!(apps.iter().any(|a| a.name == "Safari"));
+        // Spotlight da los acentos descompuestos (NFD); el editor los normaliza.
+        assert!(apps.iter().any(|a| a.name == "Music" && a.label.starts_with("Mu")));
+        assert!(apps.iter().any(|a| a.name == "Finder"));
+        assert!(!apps.iter().any(|a| a.name == "KLIK"));
+    }
 }

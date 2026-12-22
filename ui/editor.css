@@ -2,7 +2,7 @@
 -------------------------------------------------------------------------------
 Name:     ui/editor.css
 Purpose:  Estilos del editor de KLIK en el Mac con la identidad de 0xDA bit.
-Version:  v0.1.0
+Version:  v0.2.0
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -780,3 +780,77 @@ body.is-resizing, body.is-resizing * { cursor: nwse-resize !important; }
 .wsys .wbar { margin-top: 2px; height: 3px; }
 .big .wstat { font-size: 12px; margin-top: 6px; }
 .big .wsym svg { width: 15px; height: 15px; }
+
+/* Asistente de la página Apps */
+.modal-box.apps-box {
+  width: min(800px, calc(100vw - 48px));
+  height: min(640px, calc(100vh - 48px));
+  display: flex;
+  flex-direction: column;
+  padding: 22px 22px 18px;
+}
+.apps-intro { color: var(--muted); margin-bottom: 14px; line-height: 1.5; }
+#apps-search { width: 100%; margin-bottom: 12px; }
+.apps-list {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  margin: 0 -6px;
+  padding: 0 6px 6px;
+}
+.apps-list h4 {
+  margin: 10px 2px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.apps-list h4:first-child { margin-top: 2px; }
+.apps-empty { color: var(--muted); padding: 24px 4px; }
+.apps-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; }
+.app-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.app-item:hover { background: var(--panel-2); }
+.app-item input { position: absolute; opacity: 0; pointer-events: none; }
+.app-icon { flex: none; width: 32px; height: 32px; }
+.app-icon:not([src]) { border-radius: 8px; background: var(--panel-2); }
+.app-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-check {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--line);
+  border-radius: 50%;
+  color: transparent;
+}
+.app-check svg { width: 12px; height: 12px; stroke-width: 3; }
+.app-item:has(input:checked) { border-color: rgba(29, 158, 117, 0.5); background: rgba(29, 158, 117, 0.12); }
+.app-item:has(input:checked) .app-check { border-color: var(--teal); background: var(--teal); color: #fff; }
+.app-item:has(input:focus-visible) { outline: 2px solid var(--mint); outline-offset: 1px; }
+.apps-limit {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(239, 159, 39, 0.45);
+  border-radius: 10px;
+  background: rgba(239, 159, 39, 0.1);
+}
+.apps-limit p { flex: 1; margin: 0; color: var(--text); line-height: 1.45; }
+.apps-limit button { flex: none; }
+.apps-foot { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+.apps-count { flex: 1; color: var(--muted); font-variant-numeric: tabular-nums; }
+.apps-foot button { min-width: 84px; }
