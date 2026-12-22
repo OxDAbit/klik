@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
   <key>NSAppleEventsUsageDescription</key>
-  <string>KLIK consulta a Música y Spotify qué está sonando para mostrarlo en el iPad (icono de Play o Pausa y widget «Ahora suena»).</string>
+  <string>KLIK consulta a Música y Spotify qué está sonando (icono de Play o Pausa y widget «Ahora suena») y a tus navegadores qué webs tienes abiertas, para encender sus botones en el iPad.</string>
   <key>NSLocationUsageDescription</key>
   <string>KLIK usa la ubicación del Mac para mostrar el clima en el widget del iPad.</string>
   <key>NSLocationWhenInUseUsageDescription</key>

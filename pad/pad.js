@@ -398,8 +398,25 @@ Created:  30/11/2026
       if (bySlot[slot]) { placeKey(key, bySlot[slot]); }
       grid.appendChild(key);
     }
+    fitKeys();
     startWidgets();
   }
+
+  /**
+   * @brief  Marca las teclas bajas para que su contenido se reduzca.
+   *
+   * Con muchas filas o en un iPad pequeño, una casilla puede quedarse por
+   * debajo de 110 px de alto: ahí los iconos y la letra de los widgets
+   * bajan de tamaño para caber enteros.
+   */
+  function fitKeys() {
+    var keys = document.querySelectorAll('.grid .key');
+    for (var i = 0; i < keys.length; i++) {
+      var rows = keys[i].className.indexOf(' big') >= 0 ? spanOf(keys[i]._klikButton || {}).h || 1 : 1;
+      keys[i].classList.toggle('short', keys[i].offsetHeight / rows < 110);
+    }
+  }
+  window.addEventListener('resize', fitKeys);
 
   /**
    * @brief  Tamaño de un botón recortado para que no se salga de la cuadrícula.
@@ -530,6 +547,8 @@ Created:  30/11/2026
    */
   function isIdle(button) {
     var action = button.action || {};
+    // Un botón de web se enciende si su sitio está abierto en una pestaña.
+    if (action.type === 'url') { return (macStatus.web || []).indexOf(action.url) < 0; }
     if (action.type !== 'app') { return false; }
     return macStatus.open.indexOf(action.name) < 0;
   }

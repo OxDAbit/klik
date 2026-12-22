@@ -32,7 +32,7 @@ Básicamente el Mac se encarga de levantar una web por la red local, el iPad la 
 
 - **Atajos de teclado**: cualquier combinación (`cmd+shift+4`, `ctrl+alt+t`, `f5`…). En el editor basta con pulsarla.
 - **Multimedia y volumen**: play/pausa, pista siguiente y anterior, subir, bajar y silenciar.
-- **Abrir apps y webs**: por nombre de aplicación o por URL, con el icono real de la app. Un botón de app puede probar otras apps si no está la primera y, si no hay ninguna, abrir una web (el de ChatGPT abre Codex o chatgpt.com).
+- **Abrir apps y webs**: por nombre de aplicación o por URL, con el icono real de la app. El de ChatGPT, si no está la app, prueba con Codex y, si tampoco está, abre chatgpt.com.
 - **Texto y comandos**: escribe un texto o ejecuta un comando de shell.
 - **HomeKit y Atajos**: lanza cualquier atajo de la app Atajos. Para controlar un accesorio de HomeKit, crea un atajo con «Controlar Casa» y asígnalo a un botón.
 - **Páginas**: varias páginas de botones. En el iPad se pasa de una a otra deslizando el dedo en horizontal, o con botones que saltan a una página concreta.
@@ -74,7 +74,7 @@ Puedes guardar tu propia botonera en un **perfil personal**, en cualquier carpet
 
 La ruta del perfil se recuerda en `~/Library/Application Support/com.oxdabit.klik/settings.json`. El token de emparejamiento y la caché de iconos se quedan siempre en esa carpeta local, nunca en el perfil.
 
-El botón de **ChatGPT** abre la app de ChatGPT; si no está instalada, prueba con Codex y, si tampoco está, abre [chatgpt.com](https://chatgpt.com) en el navegador. Mientras no haya ninguna de las dos apps, el botón muestra un globo y está siempre activo, como los de webs. Cualquier botón de «Abrir aplicación» puede hacer lo mismo: en el editor, rellena **Si no está, probar con** (apps separadas por comas) y **Si no hay ninguna, abrir la web**.
+El botón de **ChatGPT** abre la app de ChatGPT; si no está instalada, prueba con Codex y, si tampoco está, abre [chatgpt.com](https://chatgpt.com) en el navegador. Mientras no haya ninguna de las dos apps, el botón muestra un globo y está siempre activo, como los de webs.
 
 ### Plantillas
 
@@ -98,14 +98,15 @@ En el editor, el botón **Plantillas** del lateral (debajo de **Botonera**) camb
   </tr>
 </table>
 
-- Los botones que no abren una app (multimedia, sistema, atajos, webs…) están siempre activos.
+- Los botones que no abren una app ni una web (multimedia, sistema, atajos…) están siempre activos.
+- Un botón de web se enciende cuando tienes una pestaña de ese sitio abierta en Safari, Chrome, Brave, Edge o Arc (un subdominio cuenta como otro sitio). KLIK solo pregunta a los navegadores que ya están abiertos; la primera vez macOS pide permiso de **Automatización** para cada uno y, sin él, el botón se ve apagado. Firefox no permite leer sus pestañas.
 - KLIK sabe qué apps están abiertas revisando el Mac cada segundo y medio, y justo después de cada pulsación.
 - Para saber si suena la música, KLIK pregunta a Música y Spotify, solo si ya están abiertas. La primera vez, macOS pide permiso de **Automatización**; sin él, Play / Pausa se queda siempre en play.
 - Las configuraciones de versiones anteriores (modo Noche, Día o Auto) se abren con Filamento.
 
 ### Widgets
 
-Un widget muestra información en lugar de un icono. Para que no se confunda con un botón, no tiene relieve de tecla: es una pantalla hundida en la botonera, con los datos en el color que le des. Cada plantilla tiene la suya (una pantalla OLED con marco dorado en Placa, un recuadro sombreado a lápiz en Cuaderno…). En el editor, elige **Widget** en **Acción** y luego cuál:
+Un widget muestra información en lugar de un icono. Para que no se confunda con un botón, no tiene relieve de tecla: es una pantalla hundida en la botonera, con los datos en el color que le des. Cada plantilla tiene la suya (una pantalla OLED con marco dorado en Placa, un recuadro sombreado a lápiz en Cuaderno…). La hora es la excepción: va sin pantalla, solo con los números y la fecha. En el editor, elige **Widget** en **Acción** y luego cuál:
 
 | Widget | Qué muestra | Al tocarlo |
 |---|---|---|

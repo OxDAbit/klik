@@ -35,6 +35,9 @@ pub struct Status {
     /// Nombres de las apps de los botones (tal como están en la configuración) que están abiertas.
     /// Un botón con web de respaldo cuenta como abierto si no está instalada ninguna de sus apps.
     pub open: BTreeSet<String>,
+    /// Direcciones de los botones de web (tal como están en la configuración)
+    /// que tienen una pestaña abierta en algún navegador.
+    pub web: BTreeSet<String>,
     /// true si Música o Spotify están reproduciendo.
     pub playing: bool,
     /// Datos de los widgets (lo que suena, el uso del Mac y el clima).
@@ -54,6 +57,16 @@ struct WidgetCtx {
 const PLAYERS: [(&str, &str); 2] = [
     ("Music", "/Music.app/Contents/MacOS/Music"),
     ("Spotify", "/Spotify.app/Contents/MacOS/Spotify"),
+];
+
+/// Navegadores a los que se piden las pestañas: nombre para AppleScript y
+/// final de la ruta de su ejecutable. Todos entienden «URL of every tab of every window».
+const BROWSERS: [(&str, &str); 5] = [
+    ("Safari", "/Safari.app/Contents/MacOS/Safari"),
+    ("Google Chrome", "/Google Chrome.app/Contents/MacOS/Google Chrome"),
+    ("Brave Browser", "/Brave Browser.app/Contents/MacOS/Brave Browser"),
+    ("Microsoft Edge", "/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"),
+    ("Arc", "/Arc.app/Contents/MacOS/Arc"),
 ];
 
 /**
@@ -76,13 +89,14 @@ pub async fn watch(state: Shared) {
             bundles.clear();
         }
         let names = app_names(&state);
+        let urls = url_buttons(&state);
         let mut widget_ctx = ctx.take().expect("contexto de widgets");
         widget_ctx.kinds = widgets::used(&state);
         let current = {
             let names = names.clone();
             let mut cache = std::mem::take(&mut bundles);
             let (status, cache, widget_ctx) = tokio::task::spawn_blocking(move || {
-                let status = read(&names, &mut cache, &mut widget_ctx);
+                let status = read(&names, &urls, &mut cache, &mut widget_ctx);
                 (status, cache, widget_ctx)
             })
             .await
@@ -146,15 +160,90 @@ fn app_names(state: &Shared) -> Vec<AppButton> {
 }
 
 /**
+ * @brief  Direcciones de los botones de web de la configuración, sin repetir.
+ *
+ * @param[in]  state  Estado compartido de KLIK.
+ * @return Vec<String> con las direcciones tal como están guardadas.
+ */
+fn url_buttons(state: &Shared) -> Vec<String> {
+    let urls: BTreeSet<String> = state
+        .config()
+        .pages
+        .iter()
+        .flat_map(|p| &p.buttons)
+        .filter_map(|b| match &b.action {
+            Action::Url { url } if !url.trim().is_empty() => Some(url.clone()),
+            _ => None,
+        })
+        .collect();
+    urls.into_iter().collect()
+}
+
+/**
+ * @brief  Sitio de una dirección web, para comparar pestañas con botones.
+ *
+ * Se queda con el nombre del servidor en minúsculas, sin esquema, usuario,
+ * puerto, ruta ni «www.». Así https://www.oxdabit.com/blog y
+ * http://oxdabit.com son el mismo sitio, pero oxserver.oxdabit.com no.
+ *
+ * @param[in]  url  Dirección completa.
+ * @return Option<String> con el sitio, o None si no lo tiene (p. ej. about:blank).
+ */
+fn host_of(url: &str) -> Option<String> {
+    let rest = url.trim().split_once("://")?.1;
+    let authority = rest.split(['/', '?', '#']).next()?;
+    let host = authority.rsplit('@').next()?.split(':').next()?.to_lowercase();
+    let host = host.strip_prefix("www.").unwrap_or(&host).to_string();
+    (!host.is_empty()).then_some(host)
+}
+
+/**
+ * @brief  Sitios con alguna pestaña abierta en los navegadores que estén abiertos.
+ *
+ * Solo pregunta a los navegadores que ya están abiertos, para no lanzarlos.
+ * La primera vez macOS pide permiso de Automatización para cada uno; sin
+ * él, ese navegador no aporta pestañas.
+ *
+ * @param[in]  processes  Rutas de los ejecutables abiertos.
+ * @return BTreeSet<String> con los sitios (ver host_of).
+ */
+fn open_sites(processes: &[String]) -> BTreeSet<String> {
+    let mut sites = BTreeSet::new();
+    for (browser, exe) in BROWSERS {
+        if !processes.iter().any(|p| p.ends_with(exe)) {
+            continue;
+        }
+        // Una dirección por línea; las pestañas vacías no tienen dirección.
+        let script = format!(
+            "set out to \"\"\ntell application \"{browser}\" to set urls to URL of every tab of every window\n\
+             repeat with w in urls\nrepeat with u in w\ntry\nset out to out & (u as text) & linefeed\nend try\n\
+             end repeat\nend repeat\nreturn out"
+        );
+        if let Ok(output) = Command::new("osascript").args(["-e", &script]).output() {
+            sites.extend(String::from_utf8_lossy(&output.stdout).lines().filter_map(host_of));
+        }
+    }
+    sites
+}
+
+/**
  * @brief  Lee qué apps están abiertas y si hay algo sonando.
  *
  * @param[in]      names    Apps de los botones, con sus alternativas.
+ * @param[in]      urls     Direcciones de los botones de web.
  * @param[in,out]  bundles  Caché nombre → ruta real del .app (None si no existe).
  * @param[in,out]  ctx      Widgets en uso y lo que conservan entre lecturas.
  * @return Status con el estado actual.
  */
-fn read(names: &[AppButton], bundles: &mut HashMap<String, Option<String>>, ctx: &mut WidgetCtx) -> Status {
+fn read(names: &[AppButton], urls: &[String], bundles: &mut HashMap<String, Option<String>>, ctx: &mut WidgetCtx) -> Status {
     let processes = running_executables();
+    // Botones de web con una pestaña abierta en su sitio.
+    let web = if urls.is_empty() {
+        BTreeSet::new()
+    } else {
+        let sites = open_sites(&processes);
+        urls.iter().filter(|u| host_of(u).is_some_and(|h| sites.contains(&h))).cloned().collect()
+    };
     let mut open = BTreeSet::new();
     for button in names {
         let mut installed = false;
@@ -198,7 +287,7 @@ fn read(names: &[AppButton], bundles: &mut HashMap<String, Option<String>>, ctx:
     if uses("weather") {
         data.weather = widgets::weather();
     }
-    Status { open, playing, widgets: data }
+    Status { open, web, playing, widgets: data }
 }
 
 /**
@@ -230,4 +319,21 @@ fn is_playing(player: &str) -> bool {
         .output()
         .map(|o| String::from_utf8_lossy(&o.stdout).trim() == "playing")
         .unwrap_or(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::host_of;
+
+    #[test]
+    fn sitio_de_una_direccion() {
+        assert_eq!(host_of("https://oxserver.oxdabit.com/"), Some("oxserver.oxdabit.com".into()));
+        assert_eq!(host_of("https://oxserver.oxdabit.com:8006/#v1:0:18"), Some("oxserver.oxdabit.com".into()));
+        assert_eq!(host_of("http://www.OxdaBit.com/blog?x=1"), Some("oxdabit.com".into()));
+        assert_eq!(host_of("https://user:pw@oxdabit.com"), Some("oxdabit.com".into()));
+        assert_eq!(host_of("about:blank"), None);
+        assert_eq!(host_of("missing value"), None);
+        // Un subdominio es otro sitio: oxserver no enciende el botón de oxdabit.com.
+        assert_ne!(host_of("https://oxserver.oxdabit.com"), host_of("https://oxdabit.com"));
+    }
 }

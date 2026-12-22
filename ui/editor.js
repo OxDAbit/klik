@@ -883,6 +883,8 @@ function closeInspector() {
  * @return {boolean} true si la app del botón está cerrada.
  */
 function isIdle(button) {
+  // Un botón de web se enciende si su sitio está abierto en una pestaña.
+  if (button.action.type === 'url') return !(state.status.web || []).includes(button.action.url);
   if (button.action.type !== 'app') return false;
   // El Mac publica el botón con su nombre principal, aunque lo abra una alternativa.
   return !state.status.open.includes(button.action.name);
@@ -1070,20 +1072,9 @@ function renderActionFields(box, action, changed) {
       box.append(el('p', 'hint', 'Usa el atajo que tengas configurado en Ajustes del Sistema → Teclado → Funciones rápidas.'));
       break;
     case 'app': {
+      // Las apps alternativas y la web de respaldo (como en el botón de ChatGPT de
+      // serie) se guardan y se usan, pero no se editan aquí.
       input('Nombre de la aplicación', 'name', 'Safari');
-      const wrap = el('label', '', 'Si no está, probar con');
-      const field = el('input');
-      field.value = (action.alternatives || []).join(', ');
-      field.placeholder = 'Codex';
-      field.oninput = (e) => {
-        action.alternatives = e.target.value.split(',').map((s) => s.trim()).filter(Boolean);
-        changed();
-      };
-      wrap.append(field);
-      box.append(wrap);
-      if (action.fallback_url === undefined) action.fallback_url = '';
-      input('Si no hay ninguna, abrir la web', 'fallback_url', 'https://chatgpt.com');
-      box.append(el('p', 'hint', 'Opcional. Separa las apps alternativas con comas; se prueban en orden.'));
       break;
     }
     case 'widget': {
