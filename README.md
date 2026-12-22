@@ -37,7 +37,9 @@ Básicamente el Mac se encarga de levantar una web por la red local, el iPad la 
 - **HomeKit y Atajos**: lanza cualquier atajo de la app Atajos. Para controlar un accesorio de HomeKit, crea un atajo con «Controlar Casa» y asígnalo a un botón.
 - **Páginas**: varias páginas de botones. En el iPad se pasa de una a otra deslizando el dedo en horizontal, o con botones que saltan a una página concreta.
 - **Editor en el Mac**: cuadrícula configurable (hasta 8×6), colores de marca o uno libre, arrastrar y soltar, y botón para probar cada acción sin el iPad.
-- **Iconos al estilo macOS**: cada botón lleva un símbolo (143 iconos de [Lucide](https://lucide.dev) con buscador en castellano), el icono real de la app o una imagen propia.
+- **Asistente de Apps**: la primera vez, KLIK lista las apps instaladas en el Mac, propone las más habituales y monta con ellas la página Apps. Se vuelve a abrir desde **Elegir apps** en el editor.
+- **En tu idioma**: el menú de la app sale en español o en inglés, según el idioma del Mac.
+- **Iconos al estilo macOS**: cada botón lleva un símbolo (143 iconos de [Lucide](https://lucide.dev) con buscador en castellano), el icono real de la app o una imagen propia (con nombre legible, como `proxmox.png`, si editas el perfil a mano).
 - **Plantillas**: cuatro estilos para la botonera (Filamento, Cianotipo, Placa y Cuaderno). Cada una marca a su manera qué apps están abiertas.
 - **Widgets**: fecha y hora, clima, lo que suena en Música o Spotify, uso del Mac (CPU, memoria y batería), temporizador y pomodoro.
 - **Botones de varios tamaños**: cualquier botón o widget puede ocupar varias casillas; en el editor se agranda arrastrando su esquina.
