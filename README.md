@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Versión 0.2.0" src="https://img.shields.io/badge/versi%C3%B3n-0.2.0-f3e5ab?style=flat-square&labelColor=1c3f6e">
+  <img alt="Versión 0.2.1" src="https://img.shields.io/badge/versi%C3%B3n-0.2.1-f3e5ab?style=flat-square&labelColor=1c3f6e">
   <img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-f3e5ab?style=flat-square&labelColor=1c3f6e">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-f3e5ab?style=flat-square&labelColor=1c3f6e&logo=tauri&logoColor=efebe4">
   <img alt="Rust" src="https://img.shields.io/badge/Rust-backend-f3e5ab?style=flat-square&labelColor=1c3f6e&logo=rust&logoColor=efebe4">
@@ -81,6 +81,8 @@ Puedes guardar tu propia botonera en un **perfil personal**, en cualquier carpet
 2. Si la carpeta está vacía, KLIK guarda en ella tu configuración actual (`config.json` e `images/`).
 3. Desde entonces, lo que cambies en el editor se guarda en esa carpeta, lista para versionarla con git.
 4. **Perfil → Usar perfil público** vuelve a la botonera de serie sin borrar nada.
+
+Las imágenes que subes desde el editor se guardan en `images/` con un nombre que genera KLIK. Si editas el perfil a mano, puedes darles un nombre legible, como `proxmox.png` (letras, números, `-` y `_`, terminado en `.png`), y usarlo en `config.json`. KLIK nunca borra las imágenes con nombre legible, y el iPad comprueba si han cambiado cada vez que las carga.
 
 La ruta del perfil se recuerda en `~/Library/Application Support/com.oxdabit.klik/settings.json`. El token de emparejamiento y la caché de iconos se quedan siempre en esa carpeta local, nunca en el perfil.
 
