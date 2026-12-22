@@ -146,6 +146,7 @@ Al mover un botón grande, solo se suelta donde cabe entero. Si reduces la cuadr
 - En la primera y en la última página la botonera hace un pequeño rebote para indicar que no hay más en esa dirección.
 - Si el dedo se desplaza mientras tocas un botón, la pulsación se cancela: así un deslizamiento que empieza encima de un botón no lo dispara.
 - Si el iPad tiene activado «Reducir movimiento», el cambio de página es instantáneo, sin animación.
+- Si se pierde la conexión con el Mac (por ejemplo, porque KLIK se ha cerrado), la barra muestra «Sin conexión» y los botones de app y de web se apagan, porque el iPad ya no sabe qué está abierto. Al reconectar vuelven a su estado real.
 
 ## Cómo funciona
 
@@ -172,7 +173,7 @@ Al mover un botón grande, solo se suelta donde cabe entero. Si reduces la cuadr
 
 1. Descarga el `.dmg` de la última versión en [Releases](https://github.com/OxDAbit/klik/releases).
 2. Ábrelo y arrastra **KLIK** a Aplicaciones.
-3. La app no está firmada con un certificado de Apple, así que la primera vez macOS avisará de que no puede comprobar el desarrollador. Haz clic derecho sobre KLIK → **Abrir** → **Abrir**. Si no aparece la opción, ve a Ajustes del Sistema → Privacidad y seguridad y pulsa **Abrir igualmente**.
+3. La app no está notarizada por Apple, así que la primera vez macOS avisará de que no puede comprobar el desarrollador. Haz clic derecho sobre KLIK → **Abrir** → **Abrir**. Si no aparece la opción, ve a Ajustes del Sistema → Privacidad y seguridad y pulsa **Abrir igualmente**.
 4. KLIK arranca sin ventana: aparece como una «K» en la barra de menús y se abrirá sola al iniciar sesión.
 
 **Al actualizar a una versión nueva**, macOS no traspasa el permiso de Accesibilidad: el interruptor de KLIK sigue encendido, pero los atajos y las teclas multimedia (Play / Pausa, volumen…) dejan de funcionar. Para arreglarlo:
