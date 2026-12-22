@@ -5,7 +5,7 @@ Purpose:  Lógica de la botonera del iPad: se conecta al Mac por WebSocket,
           pinta las páginas de botones, envía cada pulsación y cambia de
           página al deslizar el dedo en horizontal. Escrito en
           ES5 para que funcione en Safari de iPads antiguos.
-Version:  v0.1.1
+Version:  v0.3.0
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -156,6 +156,7 @@ Created:  30/11/2026
         }
         bootId = msg.boot || bootId;
         config = msg.config;
+        forgetRemovedPomodoros();
         preloadImages();
         document.body.className = 'theme-' + (config.theme || 'filamento');
         render();
@@ -725,6 +726,7 @@ Created:  30/11/2026
    * @brief  Refresco de cada segundo: hora, temporizadores y progreso de la canción.
    */
   function tickWidgets() {
+    checkPomodoros();
     var keys = document.querySelectorAll('.key.widget');
     for (var i = 0; i < keys.length; i++) {
       var kind = keys[i]._klikButton.action.widget;
@@ -761,7 +763,7 @@ Created:  30/11/2026
     var pomodoro = null;
     if (button.action.widget === 'pomodoro') {
       var p = pomodoroOf(button);
-      if (p.endAt && p.endAt <= Date.now()) { p.endAt = 0; p.left = 0; p.done = true; }
+      if (p.endAt && p.endAt <= Date.now()) { finishPhase(p); }
       pomodoro = {
         left: p.endAt ? Math.max(0, p.endAt - Date.now()) : p.left,
         total: phaseLength(p), running: !!p.endAt, done: p.done, phase: p.phase,
@@ -860,8 +862,129 @@ Created:  30/11/2026
       var ms = [];
       for (var i = 0; i < list.length; i++) { ms.push({ focus: list[i].focus * 60000, rest: list[i].rest * 60000 }); }
       p = pomodoros[button.id] = { key: key, rounds: ms, round: 0, phase: 'focus', left: ms[0].focus, endAt: 0, done: false };
+      updateAlarm();
     }
     return p;
+  }
+
+  /**
+   * @brief  Da por acabada la fase de un pomodoro y avisa.
+   *
+   * Suena una vez y el borde de la pantalla parpadea (rojo tras el enfoque,
+   * verde azulado tras el descanso) hasta que se toca el pomodoro.
+   *
+   * @param[in,out]  p  {Object} Estado del pomodoro.
+   */
+  function finishPhase(p) {
+    p.endAt = 0;
+    p.left = 0;
+    p.done = true;
+    chime(p.phase);
+    updateAlarm();
+  }
+
+  /**
+   * @brief  Olvida los pomodoros que ya no están en la configuración.
+   *
+   * Así no queda el borde parpadeando por un pomodoro borrado en el editor.
+   */
+  function forgetRemovedPomodoros() {
+    var alive = {};
+    for (var i = 0; i < config.pages.length; i++) {
+      var buttons = config.pages[i].buttons || [];
+      for (var j = 0; j < buttons.length; j++) { alive[buttons[j].id] = true; }
+    }
+    for (var id in pomodoros) {
+      if (pomodoros.hasOwnProperty(id) && !alive[id]) { delete pomodoros[id]; }
+    }
+    updateAlarm();
+  }
+
+  /**
+   * @brief  Comprueba cada segundo si ha acabado algún pomodoro.
+   *
+   * Recorre todos, también los de otras páginas, para avisar aunque el
+   * widget no esté a la vista.
+   */
+  function checkPomodoros() {
+    var now = Date.now();
+    for (var id in pomodoros) {
+      if (pomodoros.hasOwnProperty(id)) {
+        var p = pomodoros[id];
+        if (p.endAt && p.endAt <= now) { finishPhase(p); }
+      }
+    }
+  }
+
+  /**
+   * @brief  Enciende o apaga el borde parpadeante según los pomodoros.
+   *
+   * Rojo si algún enfoque ha acabado; si no, verde azulado si ha acabado
+   * algún descanso; apagado si no hay ninguna fase esperando.
+   */
+  function updateAlarm() {
+    var phase = '';
+    for (var id in pomodoros) {
+      if (pomodoros.hasOwnProperty(id) && pomodoros[id].done) {
+        if (pomodoros[id].phase === 'focus') { phase = 'focus'; break; }
+        phase = 'rest';
+      }
+    }
+    var el = document.getElementById('alarm');
+    if (el) { el.className = phase ? 'alarm on ' + phase : 'alarm'; }
+  }
+
+  var audio = null;
+
+  /**
+   * @brief  Prepara el sonido aprovechando un toque del usuario.
+   *
+   * Safari de iOS solo deja sonar audio creado o desbloqueado durante un
+   * toque, así que se llama al tocar el pomodoro.
+   */
+  function unlockAudio() {
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) { return; }
+    try {
+      if (!audio) { audio = new Ctx(); }
+      if (audio.state === 'suspended' && audio.resume) { audio.resume(); }
+      // Un instante de silencio durante el toque deja el audio desbloqueado.
+      var buffer = audio.createBuffer(1, 1, 22050);
+      var source = audio.createBufferSource();
+      source.buffer = buffer;
+      source.connect(audio.destination);
+      if (source.start) { source.start(0); } else { source.noteOn(0); }
+    } catch (e) { audio = null; }
+  }
+
+  /**
+   * @brief  Toca el aviso de fin de fase.
+   *
+   * Tres notas suaves que suben tras el enfoque (toca descansar) y bajan
+   * tras el descanso (toca volver a enfocar). Sin archivos de audio.
+   *
+   * @param[in]  phase  {string} Fase que acaba: focus o rest.
+   */
+  function chime(phase) {
+    if (!audio) { return; }
+    try {
+      if (audio.state === 'suspended' && audio.resume) { audio.resume(); }
+      var notes = phase === 'focus' ? [659.25, 783.99, 1046.5] : [1046.5, 783.99, 659.25];
+      var t0 = audio.currentTime + 0.05;
+      for (var i = 0; i < notes.length; i++) {
+        var osc = audio.createOscillator();
+        var gain = audio.createGain();
+        var at = t0 + i * 0.22;
+        osc.type = 'sine';
+        osc.frequency.value = notes[i];
+        gain.gain.setValueAtTime(0.0001, at);
+        gain.gain.exponentialRampToValueAtTime(0.35, at + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.9);
+        osc.connect(gain);
+        gain.connect(audio.destination);
+        if (osc.start) { osc.start(at); osc.stop(at + 1); } else { osc.noteOn(at); osc.noteOff(at + 1); }
+      }
+    } catch (e) { /* Sin sonido: queda el aviso del borde. */ }
   }
 
   /**
@@ -876,6 +999,7 @@ Created:  30/11/2026
   function togglePomodoro(button) {
     var p = pomodoroOf(button);
     var now = Date.now();
+    unlockAudio();
     if (p.done) {
       if (p.phase === 'focus') {
         p.phase = 'rest';
@@ -885,6 +1009,7 @@ Created:  30/11/2026
       }
       p.done = false;
       p.endAt = now + phaseLength(p);
+      updateAlarm();
     } else if (p.endAt) {
       p.left = Math.max(0, p.endAt - now);
       p.endAt = 0;
