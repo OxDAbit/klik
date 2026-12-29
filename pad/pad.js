@@ -5,7 +5,7 @@ Purpose:  Lógica de la botonera del iPad: se conecta al Mac por WebSocket,
           pinta las páginas de botones, envía cada pulsación y cambia de
           página al deslizar el dedo en horizontal. Escrito en
           ES5 para que funcione en Safari de iPads antiguos.
-Version:  v0.3.0
+Version:  v0.3.1
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -771,6 +771,7 @@ Created:  30/11/2026
       };
       el.classList.toggle('done', p.done);
       el.classList.toggle('rest', p.phase === 'rest');
+      el.classList.toggle('running', !!p.endAt && !p.done);
     }
     var html = KlikWidgets.html(button.action.widget, {
       data: macStatus.widgets || {},

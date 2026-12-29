@@ -4,7 +4,7 @@ Name:     pad/pad.css
 Purpose:  Estilos de la botonera del iPad y sus cuatro temas (Cianotipo,
           Placa, Filamento y Cuaderno), con la identidad de 0xDA bit.
           Compatible con Safari de iOS 10.3 en adelante.
-Version:  v0.3.0
+Version:  v0.3.1
 Author:   David Alvarez Medina aka 0xDA_bit
 Created:  30/11/2026
 -------------------------------------------------------------------------------
@@ -245,6 +245,40 @@ body {
 @media (prefers-reduced-motion: reduce) { .key.done { -webkit-animation: none; animation: none; opacity: 0.7; } }
 /* Pomodoro en descanso: pasa al menta, sea cual sea su color (también los libres) */
 .key.w-pomodoro.rest { --accent: #5DCAA5 !important; --deep: #2F8F6F !important; --on: #0E3B2C !important; --layer: #52B894 !important; --led: #7FF0C8 !important; }
+
+/* Pomodoro en marcha: el fondo late con el color de la fase (el del widget en
+   el enfoque, azul cianotipo en el descanso), con el texto en blanco para
+   leerse sobre el negro y sobre el color. Parado o en pausa, el fondo se
+   queda como el del resto de widgets. Cada plantilla le da su acabado más abajo. */
+.key.w-pomodoro { --p-pulse: var(--accent); }
+.key.w-pomodoro.rest { --p-pulse: #1C3F6E; }
+/* El texto va siempre en blanco, para que no cambie de color al latir. La
+   máscara obliga a Safari a recortar el fondo por las esquinas redondeadas
+   (sin ella, mientras se anima, lo pinta cuadrado). */
+.key.w-pomodoro {
+  color: #FFFFFF;
+  -webkit-mask-image: -webkit-radial-gradient(white, black);
+}
+.key.w-pomodoro .wbody { position: relative; }
+.key.w-pomodoro.running { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); }
+.key.w-pomodoro.running:before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: inherit;
+  background: var(--p-pulse);
+  opacity: 0;
+  -webkit-animation: klik-pulse 4s ease-in-out infinite;
+  animation: klik-pulse 4s ease-in-out infinite;
+}
+@-webkit-keyframes klik-pulse { 50% { opacity: 0.9; } }
+@keyframes klik-pulse { 50% { opacity: 0.9; } }
+@media (prefers-reduced-motion: reduce) {
+  .key.w-pomodoro.running:before { -webkit-animation: none; animation: none; opacity: 0.75; }
+}
 
 /* Al pulsar, la tecla se hunde */
 .key.pressed { -webkit-transform: translateY(2px) scale(0.97); transform: translateY(2px) scale(0.97); }
@@ -506,4 +540,38 @@ body.theme-cuaderno .c-graphite { --deep: #1C3F6E; }
 @keyframes alarm-blink { 0%, 100% { opacity: 0.15; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .alarm.on { -webkit-animation-duration: 2.4s; animation-duration: 2.4s; }
+}
+
+/* ---------------------------------------------------------------------------
+   Pomodoro en marcha, con el acabado de cada plantilla.
+   --------------------------------------------------------------------------- */
+/* Cianotipo: el color se revela en la ventana, con un filo de papel */
+body.theme-cianotipo .key.w-pomodoro.running:before {
+  box-shadow: inset 0 0 0 1px rgba(239, 235, 228, 0.22);
+}
+/* Placa: la pantalla OLED se enciende, más luminosa en el centro */
+body.theme-placa .key.w-pomodoro.running:before {
+  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.2) 0, rgba(255, 255, 255, 0) 70%), var(--p-pulse);
+}
+/* Filamento: el color se imprime en PLA, con sus líneas de capa */
+body.theme-filamento .key.w-pomodoro.running:before {
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, 0) 3px, rgba(0, 0, 0, 0.14) 3px, rgba(0, 0, 0, 0.14) 4px), var(--p-pulse);
+}
+/* Cuaderno: el recuadro se rellena a rotulador, con el rayado a lápiz encima.
+   Nunca se queda en blanco, para que el texto en papel siga leyéndose. */
+body.theme-cuaderno .key.w-pomodoro { --p-pulse: var(--deep); }
+body.theme-cuaderno .key.w-pomodoro.rest { --p-pulse: #1C3F6E; }
+/* Parado, el recuadro es de papel: el texto sigue a tinta para leerse. En
+   marcha nunca baja del 70 % de color, así que el texto pasa a papel. */
+body.theme-cuaderno .key.w-pomodoro { color: var(--deep); }
+body.theme-cuaderno .key.w-pomodoro.running { color: #FFFDF7; text-shadow: none; }
+body.theme-cuaderno .key.w-pomodoro.running:before {
+  background: repeating-linear-gradient(45deg, rgba(255, 253, 247, 0.14) 0, rgba(255, 253, 247, 0.14) 1.5px, rgba(255, 253, 247, 0) 1.5px, rgba(255, 253, 247, 0) 7px), var(--p-pulse);
+  -webkit-animation-name: klik-pulse-ink;
+  animation-name: klik-pulse-ink;
+}
+@-webkit-keyframes klik-pulse-ink { 0%, 100% { opacity: 0.7; } 50% { opacity: 1; } }
+@keyframes klik-pulse-ink { 0%, 100% { opacity: 0.7; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  body.theme-cuaderno .key.w-pomodoro.running:before { opacity: 1; }
 }
